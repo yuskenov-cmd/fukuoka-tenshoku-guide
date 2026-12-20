@@ -40,6 +40,7 @@
     }
   ],
   "dict_1": {
+    "db_file": "glossary_db.json",
     "html_file": "glossary.html",
     "title": "⚙️ 転職活動・面接ノウハウ辞典",
     "desc": "職務経歴書、非公開求人、スカウト、逆質問、内定承諾などの転職活動専門用語",
@@ -53,6 +54,7 @@
     ]
   },
   "dict_2": {
+    "db_file": "ai_dict_db.json",
     "html_file": "ai-dict.html",
     "title": "🧠 業界・キャリア・労働法用語辞典",
     "desc": "みなし残業、フレックス、SaaS、SES、リスキリング等の業界・働き方基礎用語",
@@ -65,4 +67,3 @@
       }
     ]
   }
-}
