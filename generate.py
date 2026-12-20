@@ -264,7 +264,7 @@ art_rank_html = "".join([
 # サイドバー（記事ページ用 prefix: ../）
 art_sidebar_html = f'''<aside class="sidebar" style="width:310px;flex-shrink:0;">
   <div class="widget" style="background:#161b22;border:1px solid #30363d;border-radius:10px;padding:20px;margin-bottom:20px;text-align:center;">
-    <img src="..{chr(47)}avatar.png" alt="{esc_attr(SITE_NAME)}" style="width:84px;height:84px;border-radius:50%;border:2px solid #58a6ff;object-fit:cover;margin-bottom:10px;">
+    <img src="..{chr(47)}logo.png" alt="{esc_attr(SITE_NAME)}" style="width:84px;height:84px;border-radius:50%;border:2px solid #58a6ff;object-fit:cover;margin-bottom:10px;">
     <h3 style="margin:0 0 4px;font-size:1.1rem;color:#f0f6fc;">{esc_attr(SITE_NAME)}</h3>
     <p style="margin:0 0 10px;font-size:0.8rem;color:#58a6ff;font-weight:bold;">運営：{esc_attr(ADMIN_NAME)}</p>
     <p style="font-size:0.84rem;color:#8b949e;line-height:1.6;margin:0 0 14px;text-align:left;">{esc_attr(ADMIN_BIO)}</p>
@@ -451,7 +451,7 @@ rank_html = "".join([
 
 sidebar_html = f'''<aside class="sidebar" style="width:310px;flex-shrink:0;">
   <div class="widget" style="background:#161b22;border:1px solid #30363d;border-radius:10px;padding:20px;margin-bottom:20px;text-align:center;">
-    <img src="avatar.png" alt="{esc_attr(SITE_NAME)}" style="width:84px;height:84px;border-radius:50%;border:2px solid #58a6ff;object-fit:cover;margin-bottom:10px;">
+    <img src="logo.png" alt="{esc_attr(SITE_NAME)}" style="width:84px;height:84px;border-radius:50%;border:2px solid #58a6ff;object-fit:cover;margin-bottom:10px;">
     <h3 style="margin:0 0 4px;font-size:1.1rem;color:#f0f6fc;">{esc_attr(SITE_NAME)}</h3>
     <p style="margin:0 0 10px;font-size:0.8rem;color:#58a6ff;font-weight:bold;">運営：{esc_attr(ADMIN_NAME)}</p>
     <p style="font-size:0.84rem;color:#8b949e;line-height:1.6;margin:0 0 14px;text-align:left;">{esc_attr(ADMIN_BIO)}</p>
