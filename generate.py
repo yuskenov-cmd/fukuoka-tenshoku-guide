@@ -246,7 +246,7 @@ art_rank_html = "".join([
 
 art_sidebar_html = f'''<aside class="sidebar" style="width:310px;flex-shrink:0;">
   <div class="widget" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;padding:20px;margin-bottom:20px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
-    <img src="..{chr(47)}avatar.png" alt="{esc_attr(SITE_NAME)}" style="width:84px;height:84px;border-radius:50%;border:2px solid #2563eb;object-fit:cover;margin-bottom:10px;">
+    <img src="..{chr(47)}logo.png" alt="{esc_attr(SITE_NAME)}" style="width:84px;height:84px;border-radius:50%;border:2px solid #2563eb;object-fit:cover;margin-bottom:10px;">
     <h3 style="margin:0 0 4px;font-size:1.1rem;color:#1e3a8a;">{esc_attr(SITE_NAME)}</h3>
     <p style="margin:0 0 10px;font-size:0.8rem;color:#2563eb;font-weight:bold;">運営：{esc_attr(ADMIN_NAME)}</p>
     <p style="font-size:0.84rem;color:#475569;line-height:1.6;margin:0 0 14px;text-align:left;">{esc_attr(ADMIN_BIO)}</p>
@@ -428,7 +428,7 @@ rank_html = "".join([
 
 sidebar_html = f'''<aside class="sidebar" style="width:310px;flex-shrink:0;">
   <div class="widget" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;padding:20px;margin-bottom:20px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
-    <img src="avatar.png" alt="{esc_attr(SITE_NAME)}" style="width:84px;height:84px;border-radius:50%;border:2px solid #2563eb;object-fit:cover;margin-bottom:10px;">
+    <img src="logo.png" alt="{esc_attr(SITE_NAME)}" style="width:84px;height:84px;border-radius:50%;border:2px solid #2563eb;object-fit:cover;margin-bottom:10px;">
     <h3 style="margin:0 0 4px;font-size:1.1rem;color:#1e3a8a;">{esc_attr(SITE_NAME)}</h3>
     <p style="margin:0 0 10px;font-size:0.8rem;color:#2563eb;font-weight:bold;">運営：{esc_attr(ADMIN_NAME)}</p>
     <p style="font-size:0.84rem;color:#475569;line-height:1.6;margin:0 0 14px;text-align:left;">{esc_attr(ADMIN_BIO)}</p>
