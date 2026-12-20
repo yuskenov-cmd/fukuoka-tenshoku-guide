@@ -429,11 +429,11 @@ def build_dict(db_file, html_file, page_title, role_desc, init_data, other_file,
 # 2大辞典の自動生成
 g_db = build_dict(
     DICT_1["db_file"], DICT_1["html_file"], DICT_1["title"], DICT_1["desc"],
-    DICT_1.get("init_data", []), DICT_2["html_file"], DICT_2["title"]
+    DICT_1.get("init", DICT_1.get("init_data", [])), DICT_2["html_file"], DICT_2["title"]
 )
 a_db = build_dict(
     DICT_2["db_file"], DICT_2["html_file"], DICT_2["title"], DICT_2["desc"],
-    DICT_2.get("init_data", []), DICT_1["html_file"], DICT_1["title"]
+    DICT_2.get("init", DICT_2.get("init_data", [])), DICT_1["html_file"], DICT_1["title"]
 )
 
 all_terms = [{"t": x["term"], "d": x["desc"], "u": f"{DICT_1['html_file']}?q=" + quote(x["term"])} for x in g_db] + \
