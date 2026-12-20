@@ -1,0 +1,126 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>n8nとDify連携によるWeb商談録音データのSFA自動同期およびアクションアイテム追跡エージェントの構築手法 | AI Agent Lab JP</title><link rel="stylesheet" href="../style.css"><meta property="og:title" content="n8nとDify連携によるWeb商談録音データのSFA自動同期およびアクションアイテム追跡エージェントの構築手法"><meta property="og:description" content="n8nとDify連携によるWeb商談録音データのSFA自動同期およびアクションアイテム追跡エージェントの構築手法"><meta property="og:type" content="article"><meta property="og:url" content="https://yuskenov-cmd.github.io/ai-agent-recipe/articles/2026-12-20-21.html"><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "n8nとDify連携によるWeb商談録音データのSFA自動同期およびアクションアイテム追跡エージェントの構築手法", "datePublished": "2026-12-20", "url": "https://yuskenov-cmd.github.io/ai-agent-recipe/articles/2026-12-20-21.html"}</script></head><body><header><div class="container"><a href="../index.html" class="logo">⚡ AI Agent Lab JP</a></div></header><div class="container" style="display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap;margin-top:24px;"><main class="article-content" style="flex:1;min-width:300px;"><div class="meta">公開日: 2026-12-20 | 🔥 実践度: 98pt</div><h1>n8nとDify連携によるWeb商談録音データのSFA自動同期およびアクションアイテム追跡エージェントの構築手法</h1><div class="source-box">参照: <a href="https://github.com/search?q=n8n%20Dify" target="_blank" rel="noopener">n8nとDify連携によるWeb商談録音データのSFA自動同期およびアクションアイテム追跡エージェントの構築手法</a></div><h2>① 解決できる課題</h2>
+<p>Web会議（Zoom、Google Meet、Teamsなど）の録音・文字起こしデータは、商談後に手動でSFA（Salesforce、HubSpot、Notion等）へ入力・整理されることが多く、現場では以下の課題が生じています。</p>
+<ul>
+  <li><b>手動入力の負担と漏れ：</b>録音データからの要約作成や次回アクションアイテムの抽出、SFAへの登録作業に毎商談30分以上の工数がかかっている。</li>
+  <li><b>コンテキスト理解の限界：</b>単純な文字起こしだけでは、決定事項やNG理由、具体的なタスク（誰がいつまでに何をするか）の精度高い構造化が困難である。</li>
+  <li><b>フォローアップ遅延：</b>商談後のアクションアイテムが担当者へ迅速に通知・タスク化されないため、案件の進行が遅延する。</li>
+</ul>
+<p>本手法では、ワークフロー自動化ツールである<b>n8n</b>とLLMアプリケーション構築プラットフォーム<b>Dify</b>を連携させ、録音音声の文字起こしから高度なSFA同期、タスク管理ツールへのアクション自動割り当てまでのプロセスを自動化します。</p>
+
+<h2>② 技術的な仕組み</h2>
+<p>システムのデータフローでは、ファイルの受信や外部ツール（Notion/Slack等）との接続をn8nが担当し、商談テキストの解釈・構造化データの抽出・アクション割り当ての判定をDify（LLMエージェント）が処理します。</p>
+
+<div class="mermaid">
+graph TD
+    A[Web商談録音ファイル] -->|Webhook / API| B(n8n ワークフロー)
+    B -->|音声データ送信| C[Whisper API / 音声認識]
+    C -->|文字起こしテキスト| B
+    B -->|テキスト送信| D[Dify LLM Workflow / Agent]
+    D -->|構造化JSON抽出<br/>要約・アクション・SFA項目| B
+    B -->|顧客データ更新| E[(SFA / HubSpot / Notion)]
+    B -->|タスク登録| F[Notion Task / Todoist]
+    B -->|担当者へ通知| G[Slack チャンネル通知]
+</div>
+
+<p>Dify側では、プロンプトエンジニアリングと構造化出力（JSON Output）機能を活用し、商談テキストから以下の要素を正確に抽出・整理します。</p>
+<ul>
+  <li><b>商談サマリー：</b>顧客の課題、提案内容、反応、総合判定</li>
+  <li><b>SFA更新データ：</b>案件フェーズ、予算感、導入時期、ネクストステップ</li>
+  <li><b>追跡用タスク：</b>担当者、具体的タスク内容、実行期限</li>
+</ul>
+
+<h2>③ 具体的な導入手順</h2>
+<p>ローカル環境またはVPS（Ubuntu等）上でn8nとDifyを連携させ、自動化エージェントを構築する手順です。</p>
+
+<h3>1. docker-compose.ymlによるn8n環境構築</h3>
+<p>以下の構成ファイルを使用してn8nコンテナを起動します。</p>
+
+<pre><code>version: '3.8'
+
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    container_name: n8n_sfa_automation
+    restart: always
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_HOST=localhost
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - NODE_ENV=production
+      - WEBHOOK_URL=http://localhost:5678/
+    volumes:
+      - n8n_data:/home/node/.n8n
+
+volumes:
+  n8n_data:
+</code></pre>
+
+<h3>2. Difyでの構造化抽出エージェントの設定</h3>
+<p>Difyで新しい「アプリ（ワークフローまたはチャットボット）」を作成し、LLMノードに以下のシステムプロンプトを設定して、入力をJSONフォーマットで返却させます。</p>
+
+<pre><code>あなたは優秀なSFAデータ入力・分析エージェントです。
+提供された商談の文字起こしテキストを分析し、以下のJSON形式厳守で出力してください。余計な解説は不要です。
+
+【出力フォーマット】
+{
+  "summary": "商談の全体要約（200文字程度）",
+  "deal_stage": "識別されたフェーズ（ヒアリング / 提案 / 契約交渉 / 失注 など）",
+  "budget": "予算感",
+  "timeline": "導入予定時期",
+  "action_items": [
+    {
+      "task": "タスクの内容",
+      "assignee": "担当者名（不明な場合は未割り当て）",
+      "due_date": "YYYY-MM-DD"
+    }
+  ]
+}
+
+【入力テキスト】
+{{#sys.query#}}
+</code></pre>
+
+<h3>3. n8nでのHTTP Requestノード設定</h3>
+<p>n8n側で商談の文字起こしを取得した後、DifyのAPIを呼び出すための「HTTP Request」ノードを配置します。</p>
+
+<pre><code>{
+  "method": "POST",
+  "url": "http://your-dify-instance/v1/chat-messages",
+  "headers": {
+    "Authorization": "Bearer app-xxxxxx",
+    "Content-Type": "application/json"
+  },
+  "body": {
+    "inputs": {},
+    "query": "={{ $json.transcript }}",
+    "response_mode": "blocking",
+    "user": "n8n_agent"
+  }
+}
+</code></pre>
+
+<p>返却されたDifyのレスポンス（JSONテキスト）をn8nの「Code」または「JSON Parse」ノードでオブジェクトに変換し、NotionやHubSpotのノードへ渡してSFAレコードの更新およびSlackへのタスク通知を実行します。</p>
+
+<h2>④ まとめ</h2>
+<p>n8nの柔軟なオーケストレーション機能とDifyの強力なLLM構造化能力を組み合わせることで、商談後の情報整理とSFA同期、タスク作成の完全自動化が実現できます。これにより、営業担当者は入力作業から解放され、顧客とのコミュニケーションや提案準備などのコア業務に集中することが可能になります。</p>
+
+<h2>📚 出典・参考情報</h2>
+<blockquote>
+n8nとDify連携によるWeb商談録音データのSFA自動同期およびアクションアイテム追跡エージェントの構築手法に関する技術情報およびリポジトリ検索結果。
+</blockquote>
+<p><a href="https://github.com/search?q=n8n%20Dify" target="_blank" rel="noopener">n8nとDify連携によるWeb商談録音データのSFA自動同期およびアクションアイテム追跡エージェントの構築手法</a></p><div style="background:#161b22;border:1px solid #30363d;border-radius:8px;padding:16px;margin:20px 0;"><h3 style="margin:0 0 10px;font-size:1rem;">🔗 関連記事</h3><ul style="margin:0;padding-left:18px;"><li style="margin-bottom:8px;"><a href="../articles/2026-12-19-23.html" style="color:#58a6ff;text-decoration:none;">n8n・Dify・MCP連携による競合他社プライシング自動モニタリングと動的価格改定エージェントの構築手法</a></li><li style="margin-bottom:8px;"><a href="../articles/2026-12-05-11.html" style="color:#58a6ff;text-decoration:none;">Difyとn8nのWebhook連携で実現するリアルタイム顧客対応AIエージェントの自動構築手法</a></li><li style="margin-bottom:8px;"><a href="../articles/2026-12-05-10.html" style="color:#58a6ff;text-decoration:none;">n8n Dify MCP 連携による自律型マルチエージェント業務自動化の極意</a></li></ul></div><div style="background:#161b22;border-left:4px solid #d29922;padding:12px 16px;margin:20px 0;font-size:0.84rem;color:#8b949e;line-height:1.6;"><strong>※ 免責・注意事項：</strong>本記事は海外の最新技術情報をもとにAIが自動解析・翻訳・構成した技術解説です。ツールやAPIの仕様は変更される場合があるため、実装時は必ず公式ドキュメント・出典元をご確認ください。また、医療・法律・投資等の専門的判断を代替するものではありません。</div><div class="back-link"><a href="../index.html">← 最新のAI自動化レシピ一覧へ戻る</a></div><div style="margin-top:32px;padding-top:20px;border-top:1px solid #30363d;"><h3 style="font-size:1.1rem;margin-bottom:14px;">💬 質問・コメント（GitHubアカウントで投稿可能）</h3><script src="https://utteranc.es/client.js" repo="yuskenov-cmd/ai-agent-recipe" issue-term="pathname" theme="github-dark" crossorigin="anonymous" async></script></div></main><aside class="sidebar" style="width:310px;flex-shrink:0;">
+  <div class="widget" style="background:#161b22;border:1px solid #30363d;border-radius:10px;padding:20px;margin-bottom:20px;text-align:center;">
+    <img src="../avatar.png" alt="AI Agent Lab JP" style="width:84px;height:84px;border-radius:50%;border:2px solid #58a6ff;object-fit:cover;margin-bottom:10px;">
+    <h3 style="margin:0 0 4px;font-size:1.1rem;color:#f0f6fc;">AI Agent Lab JP</h3>
+    <p style="margin:0 0 10px;font-size:0.8rem;color:#58a6ff;font-weight:bold;">管理人：Yuske（AI自動化エンジニア）</p>
+    <p style="font-size:0.84rem;color:#8b949e;line-height:1.6;margin:0 0 14px;text-align:left;">海外の最新AIエージェント・n8n・MCPワークフローを毎日検証＆日本語化している技術ラボ。「面倒な定型業務はすべてAIエージェントに任せる」をテーマに実践レシピを発信中。</p>
+    <a href="../glossary.html" style="display:block;background:#1f6feb;color:#fff;text-decoration:none;padding:10px;border-radius:6px;font-weight:bold;font-size:0.88rem;margin-bottom:8px;">⚙️ AI自動化・MCP用語辞典</a>
+    <a href="../ai-dict.html" style="display:block;background:#238636;color:#fff;text-decoration:none;padding:10px;border-radius:6px;font-weight:bold;font-size:0.88rem;">🧠 最新AI・LLM基礎用語辞典</a>
+  </div>
+  <div class="widget" style="background:#161b22;border:1px solid #30363d;border-radius:10px;padding:20px;">
+    <h3 style="margin:0 0 14px;font-size:1.05rem;color:#f0f6fc;border-bottom:1px solid #30363d;padding-bottom:8px;">🔥 実践レシピランキング TOP5</h3>
+    <ul style="list-style:none;padding:0;margin:0;"><li style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #30363d;"><span style="background:#238636;color:#fff;font-size:0.75rem;padding:2px 6px;border-radius:4px;margin-right:6px;">1位</span><span style="font-size:0.8rem;color:#ff7b72;">🔥 実践度 98pt</span><br><a href="../articles/2026-12-19-23.html" style="color:#c9d1d9;text-decoration:none;font-size:0.88rem;font-weight:bold;">n8n・Dify・MCP連携による競合他社プライシング自動モニタリングと動的価格改定エージェントの構築手法</a></li><li style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #30363d;"><span style="background:#238636;color:#fff;font-size:0.75rem;padding:2px 6px;border-radius:4px;margin-right:6px;">2位</span><span style="font-size:0.8rem;color:#ff7b72;">🔥 実践度 87pt</span><br><a href="../articles/2026-12-19-23.html" style="color:#c9d1d9;text-decoration:none;font-size:0.88rem;font-weight:bold;">DifyとMCPを活用した多言語グローバルECサイト向けリアルタイム顧客レビュー感情分析・自動返信エージェントの構築手法</a></li><li style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #30363d;"><span style="background:#238636;color:#fff;font-size:0.75rem;padding:2px 6px;border-radius:4px;margin-right:6px;">3位</span><span style="font-size:0.8rem;color:#ff7b72;">🔥 実践度 93pt</span><br><a href="../articles/2026-12-05-11.html" style="color:#c9d1d9;text-decoration:none;font-size:0.88rem;font-weight:bold;">Difyとn8nのWebhook連携で実現するリアルタイム顧客対応AIエージェントの自動構築手法</a></li><li style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #30363d;"><span style="background:#238636;color:#fff;font-size:0.75rem;padding:2px 6px;border-radius:4px;margin-right:6px;">4位</span><span style="font-size:0.8rem;color:#ff7b72;">🔥 実践度 88pt</span><br><a href="../articles/2026-12-06-22.html" style="color:#c9d1d9;text-decoration:none;font-size:0.88rem;font-weight:bold;">n8n MCP セキュリティ 脆弱性スキャン 自動化 パッチ適用 プルリクエスト</a></li><li style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #30363d;"><span style="background:#238636;color:#fff;font-size:0.75rem;padding:2px 6px;border-radius:4px;margin-right:6px;">5位</span><span style="font-size:0.8rem;color:#ff7b72;">🔥 実践度 90pt</span><br><a href="../articles/2026-12-05-10.html" style="color:#c9d1d9;text-decoration:none;font-size:0.88rem;font-weight:bold;">n8n Dify MCP 連携による自律型マルチエージェント業務自動化の極意</a></li></ul>
+  </div>
+</aside></div><footer><div class="container">© 2026 AI Agent Lab JP</div></footer><script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script><script>mermaid.initialize({startOnLoad:true,theme:"dark"});</script></body></html>

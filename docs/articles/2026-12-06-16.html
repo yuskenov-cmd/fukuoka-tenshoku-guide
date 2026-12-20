@@ -1,0 +1,79 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>n8nとMCPの連携によるクラウドインフラ監視と自動障害復旧エージェントの実践ガイド | AI Agent Lab JP</title><link rel="stylesheet" href="../style.css"></head><body><header><div class="container"><a href="../index.html" class="logo">⚡ AI Agent Lab JP</a></div></header><div class="container" style="display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap;margin-top:24px;"><main class="article-content" style="flex:1;min-width:300px;"><div class="meta">公開日: 2026-12-06 | 🔥 注目度: 404</div><h1>n8nとMCPの連携によるクラウドインフラ監視と自動障害復旧エージェントの実践ガイド</h1><div class="source-box">参照: <a href="https://github.com202612060007-1" target="_blank" rel="noopener">n8nとMCPの連携によるクラウドインフラ監視と自動障害復旧エージェントの実践ガイド</a></div><h2>① 解決できる課題</h2>
+<p>現代のクラウドインフラ運用において、システムの巨大化と複雑化に伴い、障害検知から復旧までのタイムラグ（MTTR）の短縮が最大の課題となっています。従来の監視ツールでは、アラート検知後にエンジニアがログを解析し、手動で復旧スクリプトを実行する必要があり、深夜の対応や人的ミスのリスクが常に伴っていました。</p>
+<p>本ガイドで解説する「n8nとMCP（Model Context Protocol）を連携させた自動障害復旧エージェント」を導入することで、この課題を根本から解決できます。AIがリアルタイムでインフラの状態をコンテキストとして理解し、n8nのワークフローを通じて瞬時に適切な復旧アクションを自律実行するため、人間の介入なしに数秒単位での自動復旧が可能になります。</p>
+
+<h2>② 仕組み</h2>
+<p>本システムは、ワークフロー自動化ツールの「n8n」と、LLMと外部ツールを標準化されたプロトコルで接続する「MCP」の組み合わせによって駆動します。全体のアーキテクチャとデータフローは以下の通りです。</p>
+<ul>
+<li><strong>インフラ監視（トリガー）:</strong> PrometheusやAWS CloudWatchなどの監視ツールのWebhookをn8nが常時受信します。</li>
+<li><strong>コンテキスト収集（MCPサーバー）:</strong> 障害アラートを検知したn8nは、MCPプロトコルを介してインフラストラクチャのAPIやログサーバーにアクセスし、詳細なシステム状態（エラーログ、リソース使用率など）を構造化データとして取得します。</li>
+<li><strong>AIによる原因分析と判断:</strong> 取得したコンテキストをLLM（Claudeなど）に渡し、MCP経由で提供されるツール群を用いて障害の原因特定と最適な復旧手順を生成します。</li>
+<li><strong>自動修復の実行（アクション）:</strong> n8nがAIの判断に基づき、Kubernetesのポッド再起動やサーバーのスケールアウト、キャッシュのクリアなどの修復コマンドをクラウド環境へ安全に実行します。</li>
+<li><strong>通知とレポート:</strong> 復旧結果をSlackやMicrosoft Teamsへ自動通知し、インシデントレポートをドキュメント化します。</li>
+</ul>
+
+<h2>③ 導入手順</h2>
+<p>n8nとMCPを連携させたクラウドインフラ監視・自動復旧エージェントを構築する具体的なステップを解説します。ここでは前提として、n8n環境（セルフホストまたはクラウド版）と、MCP対応のLLM環境が準備されているものとします。</p>
+
+<h3>ステップ1: MCPサーバーの構築と設定</h3>
+<p>インフラリソース（例：AWS EC2やKubernetes）を操作するためのMCPサーバーをデプロイします。これにより、AIが安全にインフラへアクセスするためのインターフェースが提供されます。</p>
+<pre><code># MCPサーバーのサンプル設定 (mcp-config.json)
+{
+  "mcpServers": {
+    "cloud-infrastructure": {
+      "command": "node",
+      "args": ["/path/to/mcp-server-cloud/index.js"],
+      "env": {
+        "AWS_REGION": "ap-northeast-1",
+        "KUBECONFIG": "/path/to/kubeconfig.yaml"
+      }
+    }
+  }
+}
+</code></pre>
+
+<h3>ステップ2: n8nでのWebhookトリガーと監視設定</h3>
+<p>n8n上に新しいワークフローを作成し、監視ツールからのアラートを受け取るWebhookノードを配置します。</p>
+<ul>
+<li>n8nで「Webhook Node」を追加し、POSTリクエストを受け付けるURLを発行。</li>
+<li>監視ツール（DatadogやPrometheus Alertmanager）の通知先として、発行されたn8nのWebhook URLを設定。</li>
+</ul>
+
+<h3>ステップ3: Advanced AIノードとMCPの統合</h3>
+<p>n8nの高度なAI機能（Advanced AI）を活用し、LLMとMCPサーバーを接続します。</p>
+<ul>
+<li>ワークフローに「AI Agent」ノードを配置。</li>
+<li>LLMとして「OpenAI Chat Model」または「Anthropic Chat Model」を接続。</li>
+<li>MCPクライアント機能を持つカスタムツールまたはHTTP Requestノードを設定し、ステップ1で構築したMCPサーバーのエンドポイントと連携させる。</li>
+</ul>
+
+<h3>ステップ4: 復旧アクションの定義とテスト</h3>
+<p>AIエージェントに与えるプロンプト（System Prompt）を記述し、実行可能な修復アクションを定義します。</p>
+<pre><code># AIエージェントのシステムプロンプト例
+あなたは高度なクラウドインフラ運用AIエージェントです。
+アラートを受信したら、MCP経由でログとメトリクスを取得し、原因を分析してください。
+障害が明確で安全に修復可能な場合（例: メモリリークによるPodのクラッシュ）、MCPツールを使用して該当リソースの再起動や修正を実行し、その結果をSlackに報告してください。
+</code></pre>
+<p>最後に、意図的にテストアラートを送信し、n8nのログ画面でAIがMCP経由で正しくインフラ状況を把握し、自動復旧コマンドを実行するかテストを行います。</p>
+
+<h2>④ まとめ</h2>
+<p>n8nとMCPを連携させたクラウドインフラ監視・自動障害復旧エージェントの導入は、従来の属人的で時間のかかる運用オペレーションを、完全自動化された次世代のセルフヒーリングインフラへと進化させます。n8nの柔軟なワークフローオーケストレーション能力と、MCPによるAIと外部ツールの標準化された接続により、開発チームはインフラの監視や定型的な障害対応から解放され、本来のプロダクト開発やコア業務に集中することが可能になります。ぜひ本ガイドを参考に、信頼性の高い自律型インフラ運用の構築に挑戦してみてください。</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="back-link"><a href="../index.html">← 最新のAI自動化レシピ一覧へ戻る</a></div><div style="margin-top:32px;padding-top:20px;border-top:1px solid #30363d;"><h3 style="font-size:1.1rem;margin-bottom:14px;">💬 質問・コメント（GitHubアカウントで投稿可能）</h3><script src="https://utteranc.es/client.js" repo="yuskenov-cmd/ai-agent-recipe" issue-term="pathname" theme="github-dark" crossorigin="anonymous" async></script></div></main><aside class="sidebar" style="width:310px;flex-shrink:0;"><div class="widget" style="background:#161b22;border:1px solid #30363d;border-radius:10px;padding:20px;margin-bottom:20px;text-align:center;"><img src="../avatar.png" alt="AI Agent Lab JP" style="width:84px;height:84px;border-radius:50%;border:2px solid #58a6ff;object-fit:cover;margin-bottom:10px;"><h3 style="margin:0 0 4px;font-size:1.1rem;color:#f0f6fc;">AI Agent Lab JP</h3><p style="margin:0 0 10px;font-size:0.8rem;color:#58a6ff;font-weight:bold;">管理人：Yuske（AI自動化エンジニア）</p><p style="font-size:0.84rem;color:#8b949e;line-height:1.6;margin:0 0 14px;text-align:left;">海外の最新AIエージェント・n8n・MCPワークフローを毎日検証＆日本語化している技術ラボ。「面倒な定型業務はすべてAIエージェントに任せる」をテーマに実践レシピを発信中。</p><a href="../glossary.html" style="display:block;background:#1f6feb;color:#fff;text-decoration:none;padding:10px;border-radius:6px;font-weight:bold;font-size:0.88rem;margin-bottom:8px;">⚙️ AI自動化・MCP用語辞典</a><a href="../ai-dict.html" style="display:block;background:#238636;color:#fff;text-decoration:none;padding:10px;border-radius:6px;font-weight:bold;font-size:0.88rem;">🧠 最新AI・LLM基礎用語辞典</a></div><div class="widget" style="background:#161b22;border:1px solid #30363d;border-radius:10px;padding:20px;"><h3 style="margin:0 0 14px;font-size:1.05rem;color:#f0f6fc;border-bottom:1px solid #30363d;padding-bottom:8px;">🔥 注目度ランキング TOP5</h3><ul style="list-style:none;padding:0;margin:0;"><li style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #30363d;"><span style="background:#238636;color:#fff;font-size:0.75rem;padding:2px 6px;border-radius:4px;margin-right:6px;">1位</span><span style="font-size:0.8rem;color:#ff7b72;">🔥 470</span><br><a href="../articles/2026-12-05-6.html" style="color:#c9d1d9;text-decoration:none;font-size:0.88rem;font-weight:bold;">MCP (Model Context Protocol) とは？ローカルファイルとAIを連携させる実践ガイド</a></li><li style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #30363d;"><span style="background:#238636;color:#fff;font-size:0.75rem;padding:2px 6px;border-radius:4px;margin-right:6px;">2位</span><span style="font-size:0.8rem;color:#ff7b72;">🔥 458</span><br><a href="../articles/2026-12-05-11.html" style="color:#c9d1d9;text-decoration:none;font-size:0.88rem;font-weight:bold;">Difyとn8nのWebhook連携で実現するリアルタイム顧客対応AIエージェントの自動構築手法</a></li><li style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #30363d;"><span style="background:#238636;color:#fff;font-size:0.75rem;padding:2px 6px;border-radius:4px;margin-right:6px;">3位</span><span style="font-size:0.8rem;color:#ff7b72;">🔥 454</span><br><a href="../articles/2026-12-05-14.html" style="color:#c9d1d9;text-decoration:none;font-size:0.88rem;font-weight:bold;">n8nとMCPの連携によるGitHubリポジトリ自動コードレビュー手法</a></li><li style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #30363d;"><span style="background:#238636;color:#fff;font-size:0.75rem;padding:2px 6px;border-radius:4px;margin-right:6px;">4位</span><span style="font-size:0.8rem;color:#ff7b72;">🔥 405</span><br><a href="../articles/2026-12-06-18.html" style="color:#c9d1d9;text-decoration:none;font-size:0.88rem;font-weight:bold;">DifyとMCP連携による社内esa・Notion横断型リサーチ＆レポート自動生成AIエージェントの構築方法</a></li><li style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #30363d;"><span style="background:#238636;color:#fff;font-size:0.75rem;padding:2px 6px;border-radius:4px;margin-right:6px;">5位</span><span style="font-size:0.8rem;color:#ff7b72;">🔥 404</span><br><a href="../articles/2026-12-06-16.html" style="color:#c9d1d9;text-decoration:none;font-size:0.88rem;font-weight:bold;">n8nとMCPの連携によるクラウドインフラ監視と自動障害復旧エージェントの実践ガイド</a></li></ul></div></aside></div><footer><div class="container">© 2026 AI Agent Lab JP</div></footer></body></html>

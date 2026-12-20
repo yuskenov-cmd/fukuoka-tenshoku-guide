@@ -1,0 +1,84 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>n8n MCP セキュリティ 脆弱性スキャン 自動化 パッチ適用 プルリクエスト | AI Agent Lab JP</title><link rel="stylesheet" href="../style.css"></head><body><header><div class="container"><a href="../index.html" class="logo">⚡ AI Agent Lab JP</a></div></header><div class="container" style="display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap;margin-top:24px;"><main class="article-content" style="flex:1;min-width:300px;"><div class="meta">公開日: 2026-12-06 | 🔥 注目度: 389</div><h1>n8n MCP セキュリティ 脆弱性スキャン 自動化 パッチ適用 プルリクエスト</h1><div class="source-box">参照: <a href="https://github.com202612060149-1" target="_blank" rel="noopener">n8nとMCPを用いたセキュリティ脆弱性スキャンからパッチ適用・プルリクエスト自動化までの実践ガイド</a></div><h2>①解決できる課題</h2>
+<p>現代のソフトウェア開発において、セキュリティ脆弱性の早期発見と修正は最重要課題の一つです。しかし、依存関係の脆弱性スキャン、パッチの検証、修正コードの作成、そしてプルリクエストの作成という一連のプロセスは、多くのエンジニアリングチームにとって多大な手作業と時間を要するボトルネックとなっています。</p>
+<p>本記事で解説する「n8n」と「Model Context Protocol（MCP）」を組み合わせた自動化パイプラインを導入することで、以下の課題を完全に解決できます。</p>
+<ul>
+<li>脆弱性アラート検知から修正コード作成までのリードタイムを劇的に短縮</li>
+<li>定型的なセキュリティパッチ適合作業から開発者を解放し、コア業務に集中できる環境を構築</li>
+<li>手動作業によるパッチ適用漏れや適用ミス（ヒューマンエラー）の防止</li>
+<li>一貫性のあるセキュアなコードベースの維持と迅速な監査対応</li>
+</ul>
+
+<h2>②仕組み</h2>
+<p>本自動化アーキテクチャの中核を担うのは、ノーコード・ローコード自動化プラットフォームの「n8n」と、AIモデルと外部ツールを安全に連携させるための標準プロトコル「MCP」です。これらを統合することで、AIが自律的にコードを解析し、安全に修正を適用するワークフローが完成します。</p>
+<h3>全体アーキテクチャとデータフロー</h3>
+<ul>
+<li><strong>脆弱性スキャナー (GitHub Dependabot / Snykなど):</strong> リポジトリ内の依存関係を監視し、脆弱性を検知するとWebhookを通じてn8nへ通知します。</li>
+<li><strong>n8nワークフローエンジン:</strong> Webhookのトリガーを受け取り、各ステップ（データ整形、AI連携、Git操作）のオーケストレーションを実行します。</li>
+<li><strong>MCPサーバー &amp; LLM (Claude等):</strong> n8nからMCPを介してAIモデルを呼び出します。AIはMCPサーバーが提供するツール（ファイル読み取り、コード解析、テスト実行）を利用して、コンテキストを理解した上で正確なパッチコードを生成します。</li>
+<li><strong>Gitプラットフォーム (GitHub / GitLab):</strong> 生成されたパッチを新しいブランチにコミットし、自動的にプルリクエストを作成します。</li>
+</ul>
+<pre><code>[脆弱性検知] -> (Webhook) -> [n8nワークフロー] -> [MCP経由でAIがパッチ生成] -> [自動PR作成]</code></pre>
+
+<h2>③導入手順</h2>
+<p>実際にn8nとMCPを活用して、セキュリティ脆弱性の自動修復パイプラインを構築する手順を解説します。</p>
+
+<h3>ステップ1: 前提条件と環境構築</h3>
+<p>まずは、n8nのホスティング環境（Docker等）と、AIモデル（Anthropic Claudeなど）のAPIキー、およびGitリポジトリへのアクセス権限（パーソナルアクセストークン）を用意します。また、ローカルまたはセキュアなサーバー上でMCPサーバーを稼働させ、ファイルシステムやGitツールへの安全なアクセスを許可しておきます。</p>
+
+<h3>ステップ2: n8nでのWebhookトリガーの設定</h3>
+<p>n8n上に新しいワークフローを作成し、最初のノードとして「Webhook」ノードを配置します。GitHubのRepository DispatchやDependabot AlertsのWebhooksをこのURLに向け、脆弱性情報（リポジトリ名、パッケージ名、影響を受けるバージョン）をJSONペイロードとして受け取れるように設定します。</p>
+
+<h3>ステップ3: MCPを活用したAIパッチ生成ノードの統合</h3>
+<p>n8nの「HTTP Request」ノードまたはカスタム「Advanced AI」ノードから、MCPサーバーへリクエストを送信します。ここでは、LLMに以下のプロンプトとコンテキストを渡します。</p>
+<pre><code>【指示】
+以下の脆弱性情報と対象コードを分析し、安全に脆弱性を修正するパッチコードを作成してください。
+また、修正に伴う既存機能への影響がないか確認し、単体テストコードの更新も含めてください。
+
+【脆弱性データ】
+- パッケージ名: lodash
+- 影響バージョン: &lt; 4.17.21
+- 修正バージョン: 4.17.21
+- 該当ファイル: package.json / src/utils.js
+</code></pre>
+
+<h3>ステップ4: 自動プルリクエスト作成の実装</h3>
+<p>AI（MCP）から返却された修正コードの差分を受け取り、n8nの「GitHub」ノード（またはGitLabノード）を使用して以下の自動処理を実行します。</p>
+<ul>
+<li>メインブランチから新しい修正用ブランチ（例: <code>fix/security-patch-[CVE番号]</code>）を作成</li>
+<li>該当ファイルのコードを更新（Commit）</li>
+<li>リモートリポジトリへプッシュ</li>
+<li>修正内容の詳細を記載したプルリクエスト（PR）を自動作成し、レビュー担当者をアサイン</li>
+</ul>
+<pre><code>// n8n内でのGitHubノード設定イメージ
+{
+  "resource": "pullRequest",
+  "operation": "create",
+  "owner": "your-organization",
+  "repository": "your-repo",
+  "title": "security(deps): 定期セキュリティ脆弱性の自動修正とパッチ適用",
+  "body": "n8nおよびMCPを用いた自動脆弱性スキャンにより検出された脆弱性に対する修正パッチです。",
+  "head": "fix/security-patch",
+  "base": "main"
+}</code></pre>
+
+<h2>④まとめ</h2>
+<p>本記事では、n8nとMCPを組み合わせたセキュリティ脆弱性スキャンからパッチ適用、プルリクエスト自動化までの実践ガイドを解説しました。この仕組みを導入することで、セキュリティ対応のスピードが劇的に向上し、人的ミスを排除したセキュアな開発ライフサイクルを実現できます。ノーコードの柔軟性とAIの高度なコンテキスト理解力を活かし、持続可能で強固な自動化基盤を構築しましょう。</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="back-link"><a href="../index.html">← 最新のAI自動化レシピ一覧へ戻る</a></div><div style="margin-top:32px;padding-top:20px;border-top:1px solid #30363d;"><h3 style="font-size:1.1rem;margin-bottom:14px;">💬 質問・コメント（GitHubアカウントで投稿可能）</h3><script src="https://utteranc.es/client.js" repo="yuskenov-cmd/ai-agent-recipe" issue-term="pathname" theme="github-dark" crossorigin="anonymous" async></script></div></main><aside class="sidebar" style="width:310px;flex-shrink:0;"><div class="widget" style="background:#161b22;border:1px solid #30363d;border-radius:10px;padding:20px;margin-bottom:20px;text-align:center;"><img src="../avatar.png" alt="AI Agent Lab JP" style="width:84px;height:84px;border-radius:50%;border:2px solid #58a6ff;object-fit:cover;margin-bottom:10px;"><h3 style="margin:0 0 4px;font-size:1.1rem;color:#f0f6fc;">AI Agent Lab JP</h3><p style="margin:0 0 10px;font-size:0.8rem;color:#58a6ff;font-weight:bold;">管理人：Yuske（AI自動化エンジニア）</p><p style="font-size:0.84rem;color:#8b949e;line-height:1.6;margin:0 0 14px;text-align:left;">海外の最新AIエージェント・n8n・MCPワークフローを毎日検証＆日本語化している技術ラボ。「面倒な定型業務はすべてAIエージェントに任せる」をテーマに実践レシピを発信中。</p><a href="../glossary.html" style="display:block;background:#1f6feb;color:#fff;text-decoration:none;padding:10px;border-radius:6px;font-weight:bold;font-size:0.88rem;margin-bottom:8px;">⚙️ AI自動化・MCP用語辞典</a><a href="../ai-dict.html" style="display:block;background:#238636;color:#fff;text-decoration:none;padding:10px;border-radius:6px;font-weight:bold;font-size:0.88rem;">🧠 最新AI・LLM基礎用語辞典</a></div><div class="widget" style="background:#161b22;border:1px solid #30363d;border-radius:10px;padding:20px;"><h3 style="margin:0 0 14px;font-size:1.05rem;color:#f0f6fc;border-bottom:1px solid #30363d;padding-bottom:8px;">🔥 注目度ランキング TOP5</h3><ul style="list-style:none;padding:0;margin:0;"><li style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #30363d;"><span style="background:#238636;color:#fff;font-size:0.75rem;padding:2px 6px;border-radius:4px;margin-right:6px;">1位</span><span style="font-size:0.8rem;color:#ff7b72;">🔥 470</span><br><a href="../articles/2026-12-05-6.html" style="color:#c9d1d9;text-decoration:none;font-size:0.88rem;font-weight:bold;">MCP (Model Context Protocol) とは？ローカルファイルとAIを連携させる実践ガイド</a></li><li style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #30363d;"><span style="background:#238636;color:#fff;font-size:0.75rem;padding:2px 6px;border-radius:4px;margin-right:6px;">2位</span><span style="font-size:0.8rem;color:#ff7b72;">🔥 458</span><br><a href="../articles/2026-12-05-11.html" style="color:#c9d1d9;text-decoration:none;font-size:0.88rem;font-weight:bold;">Difyとn8nのWebhook連携で実現するリアルタイム顧客対応AIエージェントの自動構築手法</a></li><li style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #30363d;"><span style="background:#238636;color:#fff;font-size:0.75rem;padding:2px 6px;border-radius:4px;margin-right:6px;">3位</span><span style="font-size:0.8rem;color:#ff7b72;">🔥 454</span><br><a href="../articles/2026-12-05-14.html" style="color:#c9d1d9;text-decoration:none;font-size:0.88rem;font-weight:bold;">n8nとMCPの連携によるGitHubリポジトリ自動コードレビュー手法</a></li><li style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #30363d;"><span style="background:#238636;color:#fff;font-size:0.75rem;padding:2px 6px;border-radius:4px;margin-right:6px;">4位</span><span style="font-size:0.8rem;color:#ff7b72;">🔥 405</span><br><a href="../articles/2026-12-06-18.html" style="color:#c9d1d9;text-decoration:none;font-size:0.88rem;font-weight:bold;">DifyとMCP連携による社内esa・Notion横断型リサーチ＆レポート自動生成AIエージェントの構築方法</a></li><li style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #30363d;"><span style="background:#238636;color:#fff;font-size:0.75rem;padding:2px 6px;border-radius:4px;margin-right:6px;">5位</span><span style="font-size:0.8rem;color:#ff7b72;">🔥 404</span><br><a href="../articles/2026-12-06-16.html" style="color:#c9d1d9;text-decoration:none;font-size:0.88rem;font-weight:bold;">n8nとMCPの連携によるクラウドインフラ監視と自動障害復旧エージェントの実践ガイド</a></li></ul></div></aside></div><footer><div class="container">© 2026 AI Agent Lab JP</div></footer></body></html>

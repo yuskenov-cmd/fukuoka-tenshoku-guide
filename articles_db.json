@@ -1,0 +1,170 @@
+[
+  {
+    "title": "n8nとDify連携によるWeb商談録音データのSFA自動同期およびアクションアイテム追跡エージェントの構築手法",
+    "date": "2026-12-20",
+    "stars": 98,
+    "repo_name": "n8nとDify連携によるWeb商談録音データのSFA自動同期およびアクションアイテム追跡エージェントの構築手法",
+    "repo_url": "https://github.com/search?q=n8n%20Dify",
+    "path": "articles/2026-12-20-21.html"
+  },
+  {
+    "title": "n8n・Dify・MCP連携による競合他社プライシング自動モニタリングと動的価格改定エージェントの構築手法",
+    "date": "2026-12-19",
+    "stars": 98,
+    "repo_name": "n8n・Dify・MCP連携による競合他社プライシング自動モニタリングと動的価格改定エージェントの構築手法",
+    "repo_url": "https://github.com/search?q=n8n%20MCP%20Dify",
+    "path": "articles/2026-12-19-23.html"
+  },
+  {
+    "title": "n8nとMCPを用いたマルチテナント型SaaSの利用状況分析と解約防止アラート自動化エージェントの構築手法",
+    "date": "2026-12-19",
+    "stars": 87,
+    "repo_name": "n8nとMCPを用いたマルチテナント型SaaSの利用状況分析と解約防止アラート自動化エージェントの構築手法",
+    "repo_url": "https://github.com/search?q=n8n%20MCP",
+    "path": "articles/2026-12-19-22.html"
+  },
+  {
+    "title": "DifyとMCPを活用した多言語グローバルECサイト向けリアルタイム顧客レビュー感情分析・自動返信エージェントの構築手法",
+    "date": "2026-12-19",
+    "stars": 87,
+    "repo_name": "DifyとMCPを活用した多言語グローバルECサイトのリアルタイム顧客レビュー感情分析・自動返信エージェントの構築手法",
+    "repo_url": "https://github.com/search?q=MCP%20Dify",
+    "path": "articles/2026-12-19-23.html"
+  },
+  {
+    "title": "Difyのマルチモーダル機能を活用した紙の請求書・領収書自動読取とERP登録ワークフローの構築手法",
+    "date": "2026-12-16",
+    "stars": 79,
+    "repo_name": "Difyのマルチモーダル機能を活かした紙の請求書・領収書自動読取とERP登録ワークフロー",
+    "repo_url": "https://github.com/search?q=Dify",
+    "path": "articles/2026-12-16-22.html"
+  },
+  {
+    "title": "n8n MCP 予兆保全 スマートファクトリー 生産ライン 自動化 開発手法",
+    "date": "2026-12-06",
+    "stars": 86,
+    "repo_name": "n8nとMCPを活用した自律型スマートファクトリーの生産ライン自動最適化と予兆保全基盤の開発手法",
+    "repo_url": "https://github.com202612060331-1",
+    "path": "articles/2026-12-06-36.html"
+  },
+  {
+    "title": "n8nとMCPを活用したオムニチャネル顧客問い合わせ分析と自動チケットエスカレーション基盤の開発手法",
+    "date": "2026-12-06",
+    "stars": 84,
+    "repo_name": "n8nとMCPを用いたオムニチャネル顧客問い合わせ分析と自動チケットエスカレーション基盤の開発手法",
+    "repo_url": "https://github.com202612060308-1",
+    "path": "articles/2026-12-06-30.html"
+  },
+  {
+    "title": "n8n MCP オンプレミス パブリッククラウド データ移行 自動化",
+    "date": "2026-12-06",
+    "stars": 89,
+    "repo_name": "n8nとMCPを用いたセキュアなオンプレミス・パブリッククラウド間データ移行自動化エージェントの開発手法",
+    "repo_url": "https://github.com202612060240-1",
+    "path": "articles/2026-12-06-26.html"
+  },
+  {
+    "title": "n8n MCP セキュリティ 脆弱性スキャン 自動化 パッチ適用 プルリクエスト",
+    "date": "2026-12-06",
+    "stars": 88,
+    "repo_name": "n8nとMCPを用いたセキュリティ脆弱性スキャンからパッチ適用・プルリクエスト自動化までの実践ガイド",
+    "repo_url": "https://github.com202612060149-1",
+    "path": "articles/2026-12-06-22.html"
+  },
+  {
+    "title": "n8n MCP 連携 SaaS リード獲得 CRM 自動スコアリング エージェント 開発",
+    "date": "2026-12-06",
+    "stars": 85,
+    "repo_name": "n8nとMCPの連携による複数SaaSを横断したリアルタイムリード獲得・CRM自動スコアリングエージェントの開発手法",
+    "repo_url": "https://github.com202612060116-1",
+    "path": "articles/2026-12-06-20.html"
+  },
+  {
+    "title": "DifyとMCP連携による社内esa・Notion横断型リサーチ＆レポート自動生成AIエージェントの構築方法",
+    "date": "2026-12-06",
+    "stars": 88,
+    "repo_name": "DifyとMCP連携による社内esa・Notion横断型の自律型リサーチ＆レポート自動生成AIエージェント構築法",
+    "repo_url": "https://github.com202612060031-1",
+    "path": "articles/2026-12-06-18.html"
+  },
+  {
+    "title": "n8n MCP Kubernetes 異常検知 自動スケーリング 開発手法",
+    "date": "2026-12-06",
+    "stars": 85,
+    "repo_name": "n8nとMCPを用いたKubernetesクラスターのリアルタイム異常検知と自動スケーリングエージェントの開発手法",
+    "repo_url": "https://github.com202612060031-0",
+    "path": "articles/2026-12-06-17.html"
+  },
+  {
+    "title": "n8nとMCPの連携によるクラウドインフラ監視と自動障害復旧エージェントの実践ガイド",
+    "date": "2026-12-06",
+    "stars": 83,
+    "repo_name": "n8nとMCPの連携によるクラウドインフラ監視と自動障害復旧エージェントの実践ガイド",
+    "repo_url": "https://github.com202612060007-1",
+    "path": "articles/2026-12-06-16.html"
+  },
+  {
+    "title": "DifyとMCPで構築するセキュアな社内ローカルファイル検索AIエージェント活用法",
+    "date": "2026-12-06",
+    "stars": 89,
+    "repo_name": "DifyとMCPを活用したセキュアな社内ローカルファイル検索AIエージェントの構築手法",
+    "repo_url": "https://github.com202612060007-0",
+    "path": "articles/2026-12-06-15.html"
+  },
+  {
+    "title": "n8nとMCPの連携によるGitHubリポジトリ自動コードレビュー手法",
+    "date": "2026-12-05",
+    "stars": 87,
+    "repo_name": "n8nとMCPの連携によるGitHubリポジトリ自動コードレビューおよびプルリクエスト処理エージェントの構築手法",
+    "repo_url": "https://github.com202612052329-1",
+    "path": "articles/2026-12-05-14.html"
+  },
+  {
+    "title": "MCPを活用したn8nワークフローによる安全な社内API・SaaS自動操作の実践ガイド",
+    "date": "2026-12-05",
+    "stars": 84,
+    "repo_name": "MCPを活用したn8nワークフローからの安全な社内API・SaaS自動操作実践ガイド",
+    "repo_url": "https://github.com202612051559-1",
+    "path": "articles/2026-12-05-12.html"
+  },
+  {
+    "title": "Difyとn8nのWebhook連携で実現するリアルタイム顧客対応AIエージェントの自動構築手法",
+    "date": "2026-12-05",
+    "stars": 93,
+    "repo_name": "Difyとn8nのWebhook連携によるリアルタイム顧客対応AIエージェントの自動構築手法",
+    "repo_url": "https://github.com202612051559-0",
+    "path": "articles/2026-12-05-11.html"
+  },
+  {
+    "title": "n8n Dify MCP 連携による自律型マルチエージェント業務自動化の極意",
+    "date": "2026-12-05",
+    "stars": 90,
+    "repo_name": "n8nとDifyとMCPを組み合わせた自律型マルチエージェントによる業務プロセス完全自動化の極意",
+    "repo_url": "https://github.com202612051556-1",
+    "path": "articles/2026-12-05-10.html"
+  },
+  {
+    "title": "Claude Desktop MCP n8n 連携による次世代ハイブリッド自動化ワークフローの構築方法",
+    "date": "2026-12-05",
+    "stars": 89,
+    "repo_name": "Claude DesktopのMCPサーバーとn8nを統合した次世代型クラウド・ローカルハイブリッド自動化ワークフロー",
+    "repo_url": "https://github.com202612051552-1",
+    "path": "articles/2026-12-05-8.html"
+  },
+  {
+    "title": "MCP (Model Context Protocol) とは？ローカルファイルとAIを連携させる実践ガイド",
+    "date": "2026-12-05",
+    "stars": 84,
+    "repo_name": "MCP (Model Context Protocol) を使ってローカルファイルとAIを連携する実践ガイド",
+    "repo_url": "https://github.com202612051531-1",
+    "path": "articles/2026-12-05-6.html"
+  },
+  {
+    "title": "n8nとGemini APIで実現！完全自動ニュース収集＆要約エージェントの作り方",
+    "date": "2026-12-05",
+    "stars": 89,
+    "repo_name": "n8n × Gemini APIで作る完全自動ニュース収集＆要約エージェント構築レシピ",
+    "repo_url": "https://github.com202612051531-0",
+    "path": "articles/2026-12-05-5.html"
+  }
+]
