@@ -36,6 +36,7 @@ AGENTS           = config.get("agents", [
     {"rank":1,"name":"おすすめ転職エージェントA","catch":"福岡・九州エリアの求人に強い","area_spec":"福岡・天神・博多・北九州","job_count":"豊富","strong":"地場優良企業から大手まで幅広く対応","url":"#","btn":"公式サイトで詳細を見る →"},
     {"rank":2,"name":"おすすめ転職エージェントB","catch":"年収アップ・キャリア転職に特化","area_spec":"全国対応（福岡拠点あり）","job_count":"非公開求人多数","strong":"手厚い面接対策・書類添削サポート","url":"#","btn":"公式サイトで詳細を見る →"}
 ])
+BUSINESS_IMAGES = config.get("business_images", [])
 
 owner_slug = SITE_URL.split("//")[-1].split(".")[0] if "github.io" in SITE_URL else "owner"
 repo_slug  = SITE_URL.split("github.io/")[-1].strip("/") if "github.io" in SITE_URL else "fukuoka-career"
@@ -330,29 +331,10 @@ def _search_wikimedia_image(query: str, ua: str, ctx) -> str | None:
     return None
 
 def fetch_auto_image(keyword: str) -> str | None:
-    ua = f"FukuokaCareerMedia/1.0 (https://github.com/{owner_slug}/{repo_slug}; contact: {owner_slug}@github)"
-    ctx = ssl.create_default_context()
-    ctx.check_hostname = False
-    ctx.verify_mode = ssl.CERT_NONE
-
-    fallback_queries = [
-        keyword,
-        "modern office business meeting",
-        "business meeting office",
-        "office workplace",
-        "business",
-        "office",
-    ]
-    seen_q = set()
-    for q in fallback_queries:
-        ql = q.strip().lower()
-        if not ql or ql in seen_q:
-            continue
-        seen_q.add(ql)
-        hit = _search_wikimedia_image(q, ua, ctx)
-        if hit:
-            return hit
-    return None
+    if not BUSINESS_IMAGES:
+        return None
+    idx = sum(ord(c) for c in (keyword or "default")) % len(BUSINESS_IMAGES)
+    return BUSINESS_IMAGES[idx]
 
 def get_search_keyword(title: str) -> str:
     t = title.lower()
