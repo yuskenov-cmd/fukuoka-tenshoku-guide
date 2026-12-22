@@ -1,4 +1,4 @@
-import os, time, re, json, difflib, random, datetime, urllib.request, hashlib
+import os, time, re, json, difflib, random, datetime, urllib.request, hashlib, ssl
 from urllib.parse import quote
 from google import genai
 from google.genai import types
@@ -59,7 +59,208 @@ def is_valid_content(text):
 
 def esc_attr(s):
     return str(s).replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;").replace(">", "&gt;")
+# -------------------------------------------------------------
+# 機能1: Wikimedia Commons API から著作権フリー高画質写真を自動取得（標準ライブラリのみ）
+# -------------------------------------------------------------
+def fetch_auto_image(keyword: str) -> str | None:
+    """
+    Wikimedia Commons の公開 API から横長 (800px) の高画質実写写真を検索し、
+    最初の1件の画像 URL を返す。失敗時は None。
+    """
+    import urllib.request, urllib.parse, json, ssl
 
+    # User-Agent 必須（Wikimedia ポリシー準拠）
+    ua = "FukuokaCareerNavi/1.0 (https://github.com/yuskenov-cmd/fukuoka-tenshoku-guide; contact: yuskenov-cmd@github)"
+    api_url = (
+        "https://commons.wikimedia.org/w/api.php?"
+        f"action=query&list=search&srsearch={urllib.parse.quote(keyword)}"
+        "&srnamespace=6&srlimit=5&format=json"
+    )
+    req = urllib.request.Request(api_url, headers={"User-Agent": ua})
+    try:
+        # SSL 証明書検証を緩和（GitHub Actions 環境対策）
+        ctx = ssl.create_default_context()
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        with urllib.request.urlopen(req, timeout=10, context=ctx) as res:
+            data = json.load(res)
+    except Exception:
+        return None
+
+    pages = data.get("query", {}).get("search", [])
+    if not pages:
+        return None
+
+    # 最初の画像のファイル名から画像情報 API で実 URL を取得
+    first_title = pages[0]["title"]  # 例: "File:Office_workers.jpg"
+    img_api = (
+        "https://commons.wikimedia.org/w/api.php?"
+        f"action=query&titles={urllib.parse.quote(first_title)}"
+        "&prop=imageinfo&iiprop=url&iiurlwidth=800&format=json"
+    )
+    req2 = urllib.request.Request(img_api, headers={"User-Agent": ua})
+    try:
+        with urllib.request.urlopen(req2, timeout=10, context=ctx) as res2:
+            img_data = json.load(res2)
+    except Exception:
+        return None
+
+    pages_info = img_data.get("query", {}).get("pages", {})
+    for page in pages_info.values():
+        for ii in page.get("imageinfo", []):
+            if "thumburl" in ii:
+                return ii["thumburl"]
+            if "url" in ii:
+                return ii["url"]
+    return None
+
+
+def get_search_keyword(title: str) -> str:
+    """
+    記事タイトルから Wikimedia 検索用の英語キーワードを自動判定。
+    カテゴリごとに適切なビジネス・オフィス系実写写真がヒットするワードを返す。
+    """
+    t = title.lower()
+    if any(w in t for w in ["it", "web", "エンジニア", "プログラミング", "saas", "デジタル", "アプリ", "システム", "開発"]):
+        return "software engineer coding office"
+    elif any(w in t for w in ["面接", "インタビュー", "相談", "カウンセリング", "面談"]):
+        return "job interview meeting office"
+    elif any(w in t for w in ["20代", "第二新卒", "若手", "新卒", "はじめて", "未経験", "若者"]):
+        return "young business team office"
+    elif any(w in t for w in ["年収", "給与", "昇給", "キャリアアップ", "高年収", "マネジメント", "管理職"]):
+        return "modern office japan city salary"
+    elif any(w in t for w in ["転職", "エージェント", "求人", "キャリア", "退職", "履歴書", "職務経歴書"]):
+        return "career change consultation office"
+    else:
+        return "modern office japan city"
+
+
+def generate_fallback_business_svg() -> str:
+    """
+    Wikimedia API 失敗時に代替表示するプロ品質のインラインSVGビジネスイラスト。
+    フラットデザインの人物＋オフィス図解（横長 800x400）。
+    """
+    return '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400" width="100%" height="auto" style="border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,0.08);background:#f8fafc;">
+  <defs>
+    <linearGradient id="skyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#e0e7ff"/><stop offset="100%" stop-color="#ffffff"/>
+    </linearGradient>
+    <filter id="softShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+  <rect width="800" height="400" fill="url(#skyGrad)"/>
+  <!-- オフィスビル窓 -->
+  <g fill="#cbd5e1" opacity="0.6">
+    <rect x="60" y="40" width="80" height="100" rx="4"/>
+    <rect x="160" y="40" width="80" height="100" rx="4"/>
+    <rect x="260" y="40" width="80" height="100" rx="4"/>
+    <rect x="60" y="160" width="80" height="100" rx="4"/>
+    <rect x="160" y="160" width="80" height="100" rx="4"/>
+    <rect x="260" y="160" width="80" height="100" rx="4"/>
+  </g>
+  <!-- デスク -->
+  <rect x="420" y="220" width="340" height="40" rx="4" fill="#78716c" filter="url(#softShadow)"/>
+  <rect x="420" y="260" width="340" height="10" fill="#57534e"/>
+  <!-- モニター -->
+  <rect x="460" y="120" width="260" height="110" rx="4" fill="#1e293b" filter="url(#softShadow)"/>
+  <rect x="470" y="130" width="240" height="90" rx="2" fill="#0f172a"/>
+  <rect x="480" y="140" width="220" height="70" rx="2" fill="#334155"/>
+  <text x="590" y="185" fill="#22d3ee" font-family="sans-serif" font-size="18" font-weight="bold" text-anchor="middle">Data &amp; Career</text>
+  <!-- 人物A（求職者・左） -->
+  <circle cx="200" cy="320" r="55" fill="#fde68a" filter="url(#softShadow)"/>
+  <ellipse cx="200" cy="360" rx="50" ry="35" fill="#fcd34d"/>
+  <circle cx="185" cy="310" r="6" fill="#374151"/>
+  <circle cx="215" cy="310" r="6" fill="#374151"/>
+  <path d="M180 335 Q200 345 220 335" stroke="#374151" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  <!-- 人物B（アドバイザー・右） -->
+  <circle cx="580" cy="310" r="50" fill="#86efac" filter="url(#softShadow)"/>
+  <ellipse cx="580" cy="350" rx="45" ry="30" fill="#4ade80"/>
+  <circle cx="565" cy="300" r="5" fill="#166534"/>
+  <circle cx="595" cy="300" r="5" fill="#166534"/>
+  <path d="M555 325 Q580 335 605 325" stroke="#166534" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  <!-- 吹き出し風アクセント -->
+  <path d="M160 280 Q140 260 150 230 Q170 220 190 240 Q200 255 185 275 Z" fill="#fff" opacity="0.9" filter="url(#softShadow)"/>
+  <text x="175" y="255" fill="#1e3a8a" font-family="sans-serif" font-size="11" font-weight="bold" text-anchor="middle">転職相談</text>
+  <path d="M540 270 Q520 250 530 220 Q550 210 570 230 Q580 245 565 265 Z" fill="#fff" opacity="0.9" filter="url(#softShadow)"/>
+  <text x="555" y="225" fill="#166534" font-family="sans-serif" font-size="11" font-weight="bold" text-anchor="middle">プロの助言</text>
+</svg>'''
+
+
+# -------------------------------------------------------------
+# 機能2: 人物イラスト付き会話吹き出しUIの自動生成（インラインSVGアイコン込み）
+# -------------------------------------------------------------
+def generate_speech_bubble_dialogue() -> str:
+    """
+    求職者（左・薄グレー吹き出し）と 福岡キャリア編集部アドバイザー（右・薄青枠吹き出し）の
+    対話ブロックをHTML文字列で返す。記事本文中に1〜2箇所挿入される想定。
+    アイコンはCSS＋インラインSVGで描画（外部画像不要）。
+    """
+    # 求職者アイコン（20代・悩む表情・SVG）
+    seeker_icon = '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="48" height="48" style="flex-shrink:0;border-radius:50%;background:#f1f5f9;border:2px solid #cbd5e1;">
+  <circle cx="32" cy="28" r="18" fill="#fde68a"/>
+  <circle cx="25" cy="24" r="3" fill="#374151"/><circle cx="39" cy="24" r="3" fill="#374151"/>
+  <path d="M22 38 Q32 46 42 38" stroke="#374151" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  <path d="M26 32 Q32 30 38 32" stroke="#374151" stroke-width="1.5" fill="none" stroke-linecap="round" opacity="0.5"/>  <!-- 眉：悩み -->
+</svg>'''
+
+    # アドバイザーアイコン（スーツ・自信・SVG）
+    advisor_icon = '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="48" height="48" style="flex-shrink:0;border-radius:50%;background:#dcfce7;border:2px solid #16a34a;">
+  <circle cx="32" cy="26" r="16" fill="#86efac"/>
+  <path d="M16 52 Q32 38 48 52 Z" fill="#1e3a8a"/>  <!-- スーツ襟 -->
+  <circle cx="26" cy="22" r="2.5" fill="#166534"/><circle cx="38" cy="22" r="2.5" fill="#166534"/>
+  <path d="M24 34 Q32 38 40 34" stroke="#166534" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+</svg>'''
+
+    # 会話内容は Gemini が動的に差し替えるため、プレースホルダ付きテンプレートを返す
+    # 実際の記事生成では Gemini プロンプト側で中身を書き換えて出力させる
+    return f'''<div class="dialogue-block" style="margin:28px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
+  <!-- 求職者の悩み（左アイコン＋薄グレー吹き出し） -->
+  <div style="display:flex;gap:12px;align-items:flex-start;margin-bottom:18px;">
+    <div style="width:48px;height:48px;display:flex;align-items:center;justify-content:center;">{seeker_icon}</div>
+    <div style="flex:1;background:#f8fafc;border:1px solid #e2e8f0;border-radius:16px;padding:14px 16px;position:relative;box-shadow:0 2px 8px rgba(0,0,0,0.04);">
+      <div style="position:absolute;left:-10px;top:18px;width:0;height:0;border:10px solid transparent;border-right-color:#f8fafc;border-left:0;"></div>
+      <strong style="color:#475569;font-size:0.85rem;display:block;margin-bottom:4px;">🧑 求職者（20代・転職活動中）</strong>
+      <p style="margin:0;color:#1e293b;font-size:0.9rem;line-height:1.7;">【ここに悩み・疑問文をGeminiが記述】</p>
+    </div>
+  </div>
+  <!-- アドバイザーの回答（右アイコン＋薄青枠吹き出し） -->
+  <div style="display:flex;gap:12px;align-items:flex-start;flex-direction:row-reverse;">
+    <div style="width:48px;height:48px;display:flex;align-items:center;justify-content:center;">{advisor_icon}</div>
+    <div style="flex:1;background:#f0f9ff;border:1px solid #bae6fd;border-left:4px solid #1e3a8a;border-radius:16px;padding:14px 16px;position:relative;box-shadow:0 2px 8px rgba(30,58,138,0.06);">
+      <div style="position:absolute;right:-10px;top:18px;width:0;height:0;border:10px solid transparent;border-left-color:#f0f9ff;border-right:0;"></div>
+      <strong style="color:#1e3a8a;font-size:0.85rem;display:block;margin-bottom:4px;">👨‍💼 福岡キャリア編集部アドバイザー</strong>
+      <p style="margin:0;color:#1e293b;font-size:0.9rem;line-height:1.7;">【ここにプロ視点の具体的アドバイスをGeminiが記述】</p>
+    </div>
+  </div>
+</div>'''
+
+
+def generate_comparison_bar_chart(title: str, items: list[tuple[str, int, str]]) -> str:
+    """
+    横棒グラフ風ビジュアルバー（CSS幅バー＋数値）を生成。
+    items = [(ラベル, パーセント値0-100, 補足テキスト), ...]
+    例: [("年収アップ率", 78, "平均+120万円"), ("サポート充実度", 92, "専任担当付き"), ("内定スピード", 65, "最短2週間")]
+    """
+    bars = ""
+    for label, pct, note in items:
+        pct = max(0, min(100, int(pct)))
+        bars += f'''
+    <div style="margin-bottom:14px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+        <span style="font-weight:bold;color:#1e293b;font-size:0.9rem;">{esc_attr(label)}</span>
+        <span style="color:#1e3a8a;font-weight:bold;font-size:0.9rem;">{pct}%</span>
+      </div>
+      <div style="height:14px;background:#e2e8f0;border-radius:7px;overflow:hidden;box-shadow:inset 0 1px 2px rgba(0,0,0,0.05);">
+        <div style="width:{pct}%;height:100%;background:linear-gradient(90deg, #1e3a8a 0%, #2563eb 100%);border-radius:7px;transition:width 0.6s ease-out;"></div>
+      </div>
+      <p style="margin:4px 0 0;font-size:0.78rem;color:#64748b;">{esc_attr(note)}</p>
+    </div>'''
+
+    return f'''<div class="comparison-chart" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:20px;margin:24px 0;box-shadow:0 2px 8px rgba(0,0,0,0.04);">
+  <h3 style="margin:0 0 16px;font-size:1.05rem;color:#1e3a8a;border-bottom:2px solid #e2e8f0;padding-bottom:10px;">📊 {esc_attr(title)}</h3>
+  {bars}
+</div>'''
 # -------------------------------------------------------------
 # 機能1: パターン別アイキャッチ画像の自動生成（インラインSVG＋グラデーションバナー）
 # -------------------------------------------------------------
@@ -315,6 +516,9 @@ for repo in get_topics():
     # -------------------------------------------------------------
     # 機能2: プロンプト強化（CSS図解ステップ・編集部吹き出し・比較表の埋め込み指示）
     # -------------------------------------------------------------
+    # -------------------------------------------------------------
+    # 機能2・3統合: プロンプト強化（会話吹き出し(D)・SVGバー比較チャート(E) の埋め込み指示を追加）
+    # -------------------------------------------------------------
     p_txt = f"あなたは{AREA_NAME}の転職・キャリア支援に精通したベテランキャリアアドバイザー兼テクニカルライターです。\n"
     p_txt += f"テーマ: {repo['name']}\n対象エリア: {AREA_NAME}\n"
     p_txt += "1行目に検索キーワード入り日本語タイトルのみ(<h2>不要)。2行目以降にHTMLタグ(<h2><h3><p><ul><li><blockquote><div>)のみで本文出力(<html><body>```不要)。\n"
@@ -322,9 +526,14 @@ for repo in get_topics():
     p_txt += f"1. {AREA_NAME}の地域特性（主要ビジネス街・地元企業の傾向・通勤事情・年収相場など）を織り込んだ具体的で実践的な解説にすること。\n"
     p_txt += "2. 架空の特定企業求人票は絶対に作成しないこと（業界全体の傾向や職種別の対策を解説）。\n"
     p_txt += "3. 非エンジニア・一般求職者が視覚的に理解できるよう、本文中の適切な箇所に以下のカスタムUIパーツを必ずHTML形式（インラインCSS）で自然に挿入してください：\n"
-    p_txt += "   (A) CSS図解ステップボックス（例：転職成功までの3ステップを番号付きカード＋矢印デザインで表現）: <div style=\"display:flex;gap:12px;flex-wrap:wrap;margin:20px 0;\"><div style=\"flex:1;min-width:200px;background:#f8fafc;border:1px solid #cbd5e1;border-top:4px solid #1e3a8a;border-radius:6px;padding:14px;\"><strong style=\"color:#1e3a8a;font-size:0.95rem;\">Step 1. 〇〇</strong><p style=\"margin:8px 0 0;font-size:0.85rem;color:#475569;\">解説テキスト</p></div>...</div>\n"
-    p_txt += "   (B) 福岡キャリア編集部のアドバイス吹き出しUI: <div style=\"background:#f0fdf4;border:1px solid #bbf7d0;border-left:4px solid #16a34a;border-radius:8px;padding:16px;margin:20px 0;display:flex;gap:14px;align-items:flex-start;\"><img src=\"../logo.png\" style=\"width:44px;height:44px;border-radius:50%;object-fit:cover;border:2px solid #16a34a;flex-shrink:0;\"><div><strong style=\"color:#166534;font-size:0.9rem;display:block;margin-bottom:4px;\">福岡キャリア編集部のアドバイス</strong><p style=\"margin:0;font-size:0.88rem;color:#1e293b;line-height:1.6;\">ここにプロの視点からのワンポイント解説を記述。</p></div></div>\n"
-    p_txt += "   (C) メリット・デメリット比較表（白背景・薄グレー枠線）: <table style=\"width:100%;border-collapse:collapse;margin:20px 0;font-size:0.88rem;\"><thead><tr style=\"background:#1e3a8a;color:#fff;\"><th style=\"padding:10px;border:1px solid #cbd5e1;\">項目</th><th style=\"padding:10px;border:1px solid #cbd5e1;\">メリット</th><th style=\"padding:10px;border:1px solid #cbd5e1;\">デメリット・注意点</th></tr></thead><tbody><tr><td style=\"padding:10px;border:1px solid #cbd5e1;font-weight:bold;\">エージェント活用</td><td style=\"padding:10px;border:1px solid #cbd5e1;\">非公開求人を紹介してもらえる</td><td style=\"padding:10px;border:1px solid #cbd5e1;\">担当者との相性がある</td></tr></tbody></table>\n"
+    p_txt += "   (A) CSS図解ステップボックス（転職成功までの3ステップを番号付きカード＋矢印デザインで表現）\n"
+    p_txt += "   (B) 福岡キャリア編集部のアドバイス吹き出しUI（ロゴ画像付き）\n"
+    p_txt += "   (C) メリット・デメリット比較表（白背景・薄グレー枠線）\n"
+    p_txt += "   (D) 人物イラスト付き会話吹き出しUI（必ず1〜2回挿入）：\n"
+    p_txt += "       - 左側：悩む求職者（20代・薄グレー吹き出し・SVGアイコン＝丸顔・困り眉）\n"
+    p_txt += "       - 右側：福岡キャリア編集部アドバイザー（スーツ・薄青枠吹き出し・SVGアイコン＝ネクタイ・自信の笑顔）\n"
+    p_txt += "       会話例：「求職者：未経験からIT転職できるか不安です」「アドバイザー：福岡のWeb系受託開発なら未経験歓迎求人が多く、研修制度も充実しています」\n"
+    p_txt += "   (E) 横棒グラフ風ビジュアルバー比較チャート（必ず1箇所挿入・年収アップ率・サポート充実度・内定スピード等をCSS幅バー＋数値で視覚化）\n"
     p_txt += "構成:\n"
     p_txt += f"<h2>① {AREA_NAME}における転職市場の現状と課題</h2>\n"
     p_txt += "<h2>② 転職成功のための重要ポイント・選考対策</h2>\n"
@@ -333,12 +542,41 @@ for repo in get_topics():
     p_txt += f"最後に <h2>📚 参考情報・転職支援アドバイス</h2> を作り、求職者への実践的なアドバイスを<blockquote>でまとめてください。"
 
     raw = ask_gemini(p_txt)
+    
+    # -------------------------------------------------------------
+    # 機能1実行: タイトルに基づき Wikimedia から実写写真を取得し、最初の <h2> 直下に挿入
+    # -------------------------------------------------------------
     t_line, _, body = raw.partition("\n")
     title = t_line.replace("#", "").strip()
     body = body.replace("```html", "").replace("```", "").strip()
     
     if not is_valid_content(title + body) or "<h2>" not in body:
         continue
+
+    # 検索キーワード決定 → 写真取得
+    search_kw = get_search_keyword(title)
+    photo_url = fetch_auto_image(search_kw)
+    
+    if photo_url:
+        # 実写写真カード（角丸・キャプション付き）
+        photo_html = f'''<div style="margin:20px 0 28px 0;text-align:center;">
+  <figure style="margin:0;">
+    <img src="{esc_attr(photo_url)}" alt="{esc_attr(title)}" loading="lazy"
+         style="width:100%;max-width:800px;height:auto;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,0.08);background:#f8fafc;object-fit:cover;aspect-ratio:2/1;">
+    <figcaption style="margin-top:8px;font-size:0.82rem;color:#64748b;text-align:center;">
+      画像出典: <a href="https://commons.wikimedia.org/" target="_blank" rel="noopener noreferrer" style="color:#2563eb;text-decoration:underline;">Wikimedia Commons</a>（{esc_attr(search_kw)}）
+    </figcaption>
+  </figure>
+</div>'''
+    else:
+        # フォールバック：プロ品質SVGビジネスイラスト
+        photo_html = f'''<div style="margin:20px 0 28px 0;">{generate_fallback_business_svg()}</div>'''
+
+    # 最初の <h2> 直後に写真HTMLを挿入
+    h2_pos = body.find("<h2>")
+    if h2_pos != -1:
+        insert_pos = body.find(">", h2_pos) + 1
+        body = body[:insert_pos] + photo_html + body[insert_pos:]
 
     fname = f"articles/{today}-{len(articles_db)+1}.html"
     ad_block = get_agent_ranking_html(is_article_page=True)
