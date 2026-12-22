@@ -152,6 +152,56 @@ def generate_speech_bubble_dialogue() -> str:
   </div>
 </div>'''
 
+# ===================== 会話吹き出しアバターラベル補完 =====================
+def ensure_dialogue_labels(body_html: str) -> str:
+    if not body_html:
+        return body_html
+
+    label_style = 'font-size:0.72rem;font-weight:bold;color:#475569;text-align:center;margin-top:4px;display:block;'
+
+    def _inject_labels(block_match):
+        block = block_match.group(0)
+
+        def _append_label(svg_match, role_text):
+            svg_html = svg_match.group(0)
+            after_pos = svg_match.end()
+            tail = block[after_pos:after_pos + 260]
+            if f">{role_text}</span>" in tail:
+                return svg_html
+            return f'{svg_html}<span style="{label_style}">{role_text}</span>'
+
+        # 求職者（左側・薄グレー/丸顔SVG）または 編集部アドバイザー（右側・緑枠/スーツSVG）を補完
+        updated = re.sub(
+            r'<svg\b[^>]*>.*?</svg>',
+            lambda m: _append_label(
+                m,
+                "編集部アドバイザー" if ("#16a34a" in m.group(0) or "#86efac" in m.group(0)) else "求職者",
+            ),
+            block,
+            flags=re.DOTALL,
+        )
+        return updated
+
+    # dialogue-block クラスを含む会話ブロックを対象に補完
+    result = re.sub(
+        r'<div[^>]*class="[^"]*dialogue[^"]*"[^>]*>.*?</div>\s*</div>\s*</div>',
+        _inject_labels,
+        body_html,
+        flags=re.DOTALL,
+    )
+    if result == body_html and "<svg" in body_html:
+        result = re.sub(
+            r'(<svg\b[^>]*>.*?</svg>)(?![\s\S]{0,260}>(?:求職者|編集部アドバイザー)</span>)',
+            lambda m: (
+                f'{m.group(1)}<span style="{label_style}">'
+                f'{"編集部アドバイザー" if ("#16a34a" in m.group(0) or "#86efac" in m.group(0)) else "求職者"}'
+                f'</span>'
+            ),
+            body_html,
+            flags=re.DOTALL,
+        )
+    return result
+
 def generate_comparison_bar_chart(title: str, items: list[tuple[str, int, str]]) -> str:
     bars = ""
     for label, pct, note in items:
@@ -218,9 +268,9 @@ def get_rank_badge(idx: int) -> str:
 
 # ===================== Wikimedia Commons 画像取得（厳格フィルタ＆フォールバック） =====================
 BANNED_WORDS = [
-    "book", "page", "scan", "vol", "manuscript", "diary", "letter",
-    "17", "18", "19", "pdf", "logo", "icon", "diagram", "illustration",
-    "drawing", "sketch", "map", "chart", "graph", "document", "text",
+    "book", "scan", "vol", "manuscript", "diary", "letter",
+    "pdf", "logo", "icon", "diagram", "illustration",
+    "drawing", "sketch", "map", "chart", "graph", "document",
     "title", "cover", "frontispiece", "engraving", "etching", "lithograph"
 ]
 ALLOWED_EXTS = (".jpg", ".jpeg")
@@ -253,7 +303,7 @@ def _search_wikimedia_image(query: str, ua: str, ctx) -> str | None:
         img_api = (
             "https://commons.wikimedia.org/w/api.php?"
             f"action=query&titles={urllib.parse.quote(title)}"
-            "&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=1200&format=json"
+            "&prop=imageinfo&iiprop=url|size&iiurlwidth=1200&format=json"
         )
         req2 = urllib.request.Request(img_api, headers={"User-Agent": ua})
         try:
@@ -270,10 +320,9 @@ def _search_wikimedia_image(query: str, ua: str, ctx) -> str | None:
                     continue
                 if not url.lower().endswith(ALLOWED_EXTS):
                     continue
-                meta = ii.get("extmetadata", {})
                 try:
-                    w = int(meta.get("ImageWidth", {}).get("value", "0"))
-                    h = int(meta.get("ImageHeight", {}).get("value", "0"))
+                    w = int(ii.get("width", 0) or 0)
+                    h = int(ii.get("height", 0) or 0)
                 except Exception:
                     w, h = 0, 0
                 if w >= 600 and w > h:
@@ -584,6 +633,7 @@ def rebuild_existing_articles():
         body = re.sub(r'<div[^>]*style="[^"]*background:#1e3a8a[^"]*"[^>]*>.*?</div>', '', body, flags=re.DOTALL)
         body = re.sub(r'<svg[^>]*viewBox="0 0 800 420"[^>]*>.*?</svg>', '', body, flags=re.DOTALL)
         body = re.sub(r'<h1[^>]*>.*?</h1>', '', body, count=1)
+        body = ensure_dialogue_labels(body)
 
         # 画像差し替え：古い画像タグを削除、新しいビジネス写真を最初のh2前に挿入
         body = re.sub(r'<div[^>]*style="[^"]*margin:20px 0 28px[^"]*"[^>]*>.*?</div>', '', body, flags=re.DOTALL)
@@ -769,7 +819,7 @@ def main():
 
         if not is_valid_content(title + body) or "<h2>" not in body:
             continue
-
+        body = ensure_dialogue_labels(body)
         search_kw = get_search_keyword(title)
         photo_url = fetch_auto_image(search_kw)
 
