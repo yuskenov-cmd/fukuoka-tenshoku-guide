@@ -60,6 +60,54 @@ def is_valid_content(text):
 def esc_attr(s):
     return str(s).replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;").replace(">", "&gt;")
 
+# -------------------------------------------------------------
+# 機能1: パターン別アイキャッチ画像の自動生成（インラインSVG＋グラデーションバナー）
+# -------------------------------------------------------------
+def get_category_pattern(title):
+    t_low = title.lower()
+    if any(w in t_low for w in ["it", "web", "エンジニア", "プログラミング", "saas", "デジタル", "アプリ"]):
+        return "IT・Web", "linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%)", "💻"
+    elif any(w in t_low for w in ["20代", "第二新卒", "若手", "新卒", "はじめて", "未経験"]):
+        return "20代・第二新卒", "linear-gradient(135deg, #0d9488 0%, #10b981 100%)", "🌱"
+    elif any(w in t_low for w in ["未経験", "異業種", "文系", "スキル", "ゼロ"]):
+        return "未経験", "linear-gradient(135deg, #d97706 0%, #f59e0b 100%)", "🎯"
+    elif any(w in t_low for w in ["年収", "給与", "昇給", "キャリアアップ", "高年収", "マネジメント"]):
+        return "年収アップ", "linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%)", "💰"
+    else:
+        return "福岡エリア総合", "linear-gradient(135deg, #1e3a8a 0%, #16a34a 100%)", "🏢"
+
+def generate_eyecatch_svg(title, is_thumbnail=False):
+    cat_name, bg_grad, icon = get_category_pattern(title)
+    w = 800 if not is_thumbnail else 300
+    h = 420 if not is_thumbnail else 180
+    font_size = 28 if not is_thumbnail else 15
+    sub_size = 14 if not is_thumbnail else 10
+    
+    # SVGインライン生成（外部画像ファイル不要・高速表示）
+    svg_code = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="100%" height="100%" style="border-radius:8px;overflow:hidden;box-shadow:0 2px 4px rgba(0,0,0,0.1);">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e3a8a" />
+      <stop offset="100%" stop-color="#16a34a" />
+    </linearGradient>
+  </defs>
+  <rect width="{w}" height="{h}" fill="#1e3a8a"/>
+  <circle cx="{w-50}" cy="-20" r="150" fill="#2563eb" opacity="0.4"/>
+  <circle cx="50" cy="{h+30}" r="120" fill="#16a34a" opacity="0.3"/>
+  <rect x="16" y="16" width="{w-32}" height="{h-32}" rx="6" fill="rgba(15, 23, 42, 0.75)" stroke="rgba(255,255,255,0.2)" stroke-width="1.5"/>
+  <g transform="translate(28, {32 if not is_thumbnail else 20})">
+    <rect x="0" y="0" width="{120 if not is_thumbnail else 85}" height="{28 if not is_thumbnail else 22}" rx="4" fill="#16a34a"/>
+    <text x="{60 if not is_thumbnail else 42}" y="{18 if not is_thumbnail else 15}" fill="#ffffff" font-family="sans-serif" font-weight="bold" font-size="{sub_size}" text-anchor="middle">{icon} {cat_name}</text>
+  </g>
+  <foreignObject x="28" y="{65 if not is_thumbnail else 48}" width="{w-56}" height="{h-85}">
+    <div xmlns="http://www.w3.org/1999/xhtml" style="color:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-weight:bold;font-size:{font_size}px;line-height:1.35;display:display;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;text-shadow:0 2px 4px rgba(0,0,0,0.6);">
+      {esc_attr(title)}
+    </div>
+  </foreignObject>
+  <text x="{w-28}" y="{h-18}" fill="#94a3b8" font-family="sans-serif" font-size="{sub_size}" text-anchor="end">福岡キャリアナビ</text>
+</svg>'''
+    return svg_code
+
 def build_ogp_tags(title, desc, rel_path="", is_article=False):
     sl = chr(47)
     u = f"{SITE_URL}{sl}{rel_path.lstrip(sl)}" if rel_path else f"{SITE_URL}{sl}"
@@ -264,13 +312,19 @@ owner_slug = SITE_URL.split(".github.io")[0].split("://")[-1] if "github.io" in 
 giscus_html = f'<div style="margin-top:32px;padding-top:20px;border-top:1px solid #e2e8f0;"><h3 style="font-size:1.1rem;margin-bottom:14px;color:#1e3a8a;">💬 質問・キャリア相談コメント</h3><script src="https://utteranc.es{chr(47)}client.js" repo="{owner_slug}{chr(47)}{repo_slug}" issue-term="pathname" theme="github-light" crossorigin="anonymous" async></script></div>'
 
 for repo in get_topics():
+    # -------------------------------------------------------------
+    # 機能2: プロンプト強化（CSS図解ステップ・編集部吹き出し・比較表の埋め込み指示）
+    # -------------------------------------------------------------
     p_txt = f"あなたは{AREA_NAME}の転職・キャリア支援に精通したベテランキャリアアドバイザー兼テクニカルライターです。\n"
     p_txt += f"テーマ: {repo['name']}\n対象エリア: {AREA_NAME}\n"
     p_txt += "1行目に検索キーワード入り日本語タイトルのみ(<h2>不要)。2行目以降にHTMLタグ(<h2><h3><p><ul><li><blockquote><div>)のみで本文出力(<html><body>```不要)。\n"
     p_txt += "【厳守ルール】\n"
     p_txt += f"1. {AREA_NAME}の地域特性（主要ビジネス街・地元企業の傾向・通勤事情・年収相場など）を織り込んだ具体的で実践的な解説にすること。\n"
     p_txt += "2. 架空の特定企業求人票は絶対に作成しないこと（業界全体の傾向や職種別の対策を解説）。\n"
-    p_txt += "3. Mermaid図解は不要。テキストとリスト・引用で分かりやすく構造化すること。\n"
+    p_txt += "3. 非エンジニア・一般求職者が視覚的に理解できるよう、本文中の適切な箇所に以下のカスタムUIパーツを必ずHTML形式（インラインCSS）で自然に挿入してください：\n"
+    p_txt += "   (A) CSS図解ステップボックス（例：転職成功までの3ステップを番号付きカード＋矢印デザインで表現）: <div style=\"display:flex;gap:12px;flex-wrap:wrap;margin:20px 0;\"><div style=\"flex:1;min-width:200px;background:#f8fafc;border:1px solid #cbd5e1;border-top:4px solid #1e3a8a;border-radius:6px;padding:14px;\"><strong style=\"color:#1e3a8a;font-size:0.95rem;\">Step 1. 〇〇</strong><p style=\"margin:8px 0 0;font-size:0.85rem;color:#475569;\">解説テキスト</p></div>...</div>\n"
+    p_txt += "   (B) 福岡キャリア編集部のアドバイス吹き出しUI: <div style=\"background:#f0fdf4;border:1px solid #bbf7d0;border-left:4px solid #16a34a;border-radius:8px;padding:16px;margin:20px 0;display:flex;gap:14px;align-items:flex-start;\"><img src=\"../logo.png\" style=\"width:44px;height:44px;border-radius:50%;object-fit:cover;border:2px solid #16a34a;flex-shrink:0;\"><div><strong style=\"color:#166534;font-size:0.9rem;display:block;margin-bottom:4px;\">福岡キャリア編集部のアドバイス</strong><p style=\"margin:0;font-size:0.88rem;color:#1e293b;line-height:1.6;\">ここにプロの視点からのワンポイント解説を記述。</p></div></div>\n"
+    p_txt += "   (C) メリット・デメリット比較表（白背景・薄グレー枠線）: <table style=\"width:100%;border-collapse:collapse;margin:20px 0;font-size:0.88rem;\"><thead><tr style=\"background:#1e3a8a;color:#fff;\"><th style=\"padding:10px;border:1px solid #cbd5e1;\">項目</th><th style=\"padding:10px;border:1px solid #cbd5e1;\">メリット</th><th style=\"padding:10px;border:1px solid #cbd5e1;\">デメリット・注意点</th></tr></thead><tbody><tr><td style=\"padding:10px;border:1px solid #cbd5e1;font-weight:bold;\">エージェント活用</td><td style=\"padding:10px;border:1px solid #cbd5e1;\">非公開求人を紹介してもらえる</td><td style=\"padding:10px;border:1px solid #cbd5e1;\">担当者との相性がある</td></tr></tbody></table>\n"
     p_txt += "構成:\n"
     p_txt += f"<h2>① {AREA_NAME}における転職市場の現状と課題</h2>\n"
     p_txt += "<h2>② 転職成功のための重要ポイント・選考対策</h2>\n"
@@ -298,7 +352,10 @@ for repo in get_topics():
     idx_lnk = ".." + chr(47) + "index.html"
     repo["stars"] = calc_practical_score(title, body)
     
-    h_body = f'<body><header><div class="container"><a href="{idx_lnk}" class="logo">{esc_attr(SITE_LOGO)}</a></div></header><div class="container" style="display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap;margin-top:24px;"><main class="article-content" style="flex:1;min-width:300px;"><div class="meta" style="color:#64748b;font-size:0.85rem;margin-bottom:12px;">公開日: {today} | 🔥 役立ち度: {repo["stars"]}pt</div><h1 style="color:#1e3a8a;font-size:1.8rem;margin-bottom:20px;line-height:1.3;">{esc_attr(title)}</h1>'
+    # 記事詳細ページ用アイキャッチ画像バナー（h1タイトルの直下に挿入）
+    eyecatch_html = f'<div style="margin:16px 0 24px 0;">{generate_eyecatch_svg(title, False)}</div>'
+    
+    h_body = f'<body><header><div class="container"><a href="{idx_lnk}" class="logo">{esc_attr(SITE_LOGO)}</a></div></header><div class="container" style="display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap;margin-top:24px;"><main class="article-content" style="flex:1;min-width:300px;"><div class="meta" style="color:#64748b;font-size:0.85rem;margin-bottom:12px;">公開日: {today} | 🔥 役立ち度: {repo["stars"]}pt</div><h1 style="color:#1e3a8a;font-size:1.8rem;margin-bottom:14px;line-height:1.3;">{esc_attr(title)}</h1>{eyecatch_html}'
     h_body += f'{body}{ad_block}{notice_html}<div class="back-link" style="margin:24px 0;"><a href="{idx_lnk}" style="color:#2563eb;text-decoration:none;font-weight:bold;">← 転職ノウハウ・記事一覧へ戻る</a></div>{giscus_html}</main>{art_sidebar_html}</div>'
     
     rel_art = get_related_html(title, fname, articles_db, ".." + chr(47))
@@ -441,9 +498,23 @@ sidebar_html = f'''<aside class="sidebar" style="width:310px;flex-shrink:0;">
   </div>
 </aside>'''
 
+# -------------------------------------------------------------
+# 機能1（続き）: トップページの記事一覧カード（make_card）にコンパクトなサムネイルバッジを追加
+# -------------------------------------------------------------
 def make_card(i, a):
     b = "".join([f'<span style="background:#f1f5f9;color:#2563eb;border:1px solid #cbd5e1;font-size:0.72rem;padding:1px 7px;border-radius:4px;">{t}</span>' for t in TAGS_LIST if t.lower() in (a["title"] + a.get("repo_name", "")).lower()])
-    return f'<article class="card" data-s="{a["stars"]}" data-i="{i}" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,0.05);"><div class="meta" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;color:#64748b;font-size:0.82rem;"><span>📅 {a["date"]}</span><span style="color:#b45309;font-weight:bold;">🔥 役立ち度 {a["stars"]}pt</span>{b}</div><h2 style="margin:0;font-size:1.12rem;line-height:1.45;"><a href="{a["path"]}" style="color:#1e3a8a;text-decoration:none;font-weight:bold;">{esc_attr(a["title"])}</a></h2></article>'
+    thumb_svg = generate_eyecatch_svg(a["title"], True)
+    return f'''<article class="card" data-s="{a["stars"]}" data-i="{i}" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
+  <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;">
+    <div style="width:160px;flex-shrink:0;display:none;@media(min-width:600px){{display:block;}}">
+      <a href="{a["path"]}" style="text-decoration:none;">{thumb_svg}</a>
+    </div>
+    <div style="flex:1;min-width:220px;">
+      <div class="meta" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;color:#64748b;font-size:0.82rem;"><span>📅 {a["date"]}</span><span style="color:#b45309;font-weight:bold;">🔥 役立ち度 {a["stars"]}pt</span>{b}</div>
+      <h2 style="margin:0;font-size:1.12rem;line-height:1.45;"><a href="{a["path"]}" style="color:#1e3a8a;text-decoration:none;font-weight:bold;">{esc_attr(a["title"])}</a></h2>
+    </div>
+  </div>
+</article>'''
 
 cards = "\n".join([make_card(i, a) for i, a in enumerate(articles_db)])
 fallback_cards = "\n".join([make_card(i, a) for i, a in enumerate(top5[:3])])
