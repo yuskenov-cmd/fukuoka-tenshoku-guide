@@ -158,50 +158,75 @@ def ensure_dialogue_labels(body_html: str) -> str:
     if not body_html:
         return body_html
 
-    label_style = 'font-size:0.72rem;font-weight:bold;color:#475569;text-align:center;margin-top:4px;display:block;'
+    container_style = (
+        "width:56px;flex-shrink:0;display:flex;flex-direction:column;align-items:center;"
+    )
+    advisor_label_style = (
+        "font-size:0.72rem;font-weight:bold;color:#1e3a8a;text-align:center;"
+        "margin-top:4px;line-height:1.2;white-space:nowrap;"
+    )
+    seeker_label_style = (
+        "font-size:0.72rem;font-weight:bold;color:#475569;text-align:center;"
+        "margin-top:4px;line-height:1.2;white-space:nowrap;"
+    )
 
-    def _inject_labels(block_match):
-        block = block_match.group(0)
+    # 1. SVGを退避しつつ、既存の不揃いなラベルを除去してリセット
+    svg_slots: list[str] = []
 
-        def _append_label(svg_match, role_text):
-            svg_html = svg_match.group(0)
-            after_pos = svg_match.end()
-            tail = block[after_pos:after_pos + 260]
-            if f">{role_text}</span>" in tail:
-                return svg_html
-            return f'{svg_html}<span style="{label_style}">{role_text}</span>'
+    def _stash_svg(match: re.Match) -> str:
+        svg_slots.append(match.group(0))
+        return f"__SVG_SLOT_{len(svg_slots) - 1}__"
 
-        # 求職者（左側・薄グレー/丸顔SVG）または 編集部アドバイザー（右側・緑枠/スーツSVG）を補完
-        updated = re.sub(
-            r'<svg\b[^>]*>.*?</svg>',
-            lambda m: _append_label(
-                m,
-                "編集部アドバイザー" if ("#16a34a" in m.group(0) or "#86efac" in m.group(0)) else "求職者",
-            ),
-            block,
-            flags=re.DOTALL,
-        )
-        return updated
-
-    # dialogue-block クラスを含む会話ブロックを対象に補完
-    result = re.sub(
-        r'<div[^>]*class="[^"]*dialogue[^"]*"[^>]*>.*?</div>\s*</div>\s*</div>',
-        _inject_labels,
-        body_html,
+    cleaned = re.sub(r"<svg\b[^>]*>.*?</svg>", _stash_svg, body_html, flags=re.DOTALL)
+    cleaned = re.sub(
+        r'<span\b[^>]*>\s*(?:求職者|編集部アドバイザー|編集部)\s*</span>',
+        "",
+        cleaned,
         flags=re.DOTALL,
     )
-    if result == body_html and "<svg" in body_html:
-        result = re.sub(
-            r'(<svg\b[^>]*>.*?</svg>)(?![\s\S]{0,260}>(?:求職者|編集部アドバイザー)</span>)',
-            lambda m: (
-                f'{m.group(1)}<span style="{label_style}">'
-                f'{"編集部アドバイザー" if ("#16a34a" in m.group(0) or "#86efac" in m.group(0)) else "求職者"}'
-                f'</span>'
-            ),
-            body_html,
-            flags=re.DOTALL,
+
+    # 2. すでに縦並びコンテナで包まれている箇所の重複ラップを避けつつ、SVG＋短いラベルで統一
+    def _build_wrapped(svg_html: str) -> str:
+        is_advisor = "#16a34a" in svg_html or "#86efac" in svg_html
+        role_text = "編集部" if is_advisor else "求職者"
+        label_style = advisor_label_style if is_advisor else seeker_label_style
+        return (
+            f'<div style="{container_style}">'
+            f"{svg_html}"
+            f'<span style="{label_style}">{role_text}</span>'
+            f"</div>"
         )
-    return result
+
+    def _restore_in_container(match: re.Match) -> str:
+        open_tag = match.group(1)
+        inner = match.group(2)
+        close_tag = match.group(3)
+
+        def _replace_slot(m: re.Match) -> str:
+            idx = int(m.group(1))
+            svg_html = svg_slots[idx]
+            is_advisor = "#16a34a" in svg_html or "#86efac" in svg_html
+            role_text = "編集部" if is_advisor else "求職者"
+            label_style = advisor_label_style if is_advisor else seeker_label_style
+            return f'{svg_html}<span style="{label_style}">{role_text}</span>'
+
+        restored_inner = re.sub(r"__SVG_SLOT_(\d+)__", _replace_slot, inner)
+        return f"{open_tag}{restored_inner}{close_tag}"
+
+    container_pattern = re.compile(
+        r'(<div\b[^>]*style="[^"]*flex-direction\s*:\s*column[^"]*width\s*:\s*56px[^"]*"[^>]*>|'
+        r'<div\b[^>]*style="[^"]*width\s*:\s*56px[^"]*flex-direction\s*:\s*column[^"]*"[^>]*>)'
+        r"(.*?)"
+        r"(</div>)",
+        flags=re.DOTALL,
+    )
+    cleaned = container_pattern.sub(_restore_in_container, cleaned)
+
+    def _restore_standalone(match: re.Match) -> str:
+        idx = int(match.group(1))
+        return _build_wrapped(svg_slots[idx])
+
+    return re.sub(r"__SVG_SLOT_(\d+)__", _restore_standalone, cleaned)
 
 def generate_comparison_bar_chart(title: str, items: list[tuple[str, int, str]]) -> str:
     bars = ""
