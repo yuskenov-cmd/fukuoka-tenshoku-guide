@@ -396,3 +396,228 @@ def build_dict(db_file, html_file, page_title, role_desc, init_data, other_file,
             term = str(item.get("term", "")).strip()
             cat = str(item.get("cat", "キャリア用語")).strip()
             kw = str(item.get("kw", term)).strip() or term
+            desc = str(item.get("desc", "")).strip()
+            if term and is_valid_content(f"{term} {cat} {kw} {desc}"):
+                tl = term.lower()
+                if tl not in known and not any(difflib.SequenceMatcher(None, tl, k).ratio() > 0.85 for k in known):
+                    db.append({"term": term, "cat": cat, "kw": kw, "desc": desc})
+                    known.add(tl)
+        except Exception:
+            pass
+
+    json.dump(db, open(db_file, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+
+    c_html = "".join([
+        f'<div class="g-card" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,0.05);">'
+        f'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">'
+        f'<a href="index.html?q={quote(x["kw"])}" style="color:#1e3a8a;font-weight:bold;text-decoration:none;font-size:1.02rem;" title="「{esc_attr(x["kw"])}」の記事を検索">{esc_attr(x["term"])}</a>'
+        f'<span style="background:#f1f5f9;color:#475569;font-size:0.75rem;padding:2px 8px;border-radius:10px;border:1px solid #cbd5e1;">{esc_attr(x["cat"])}</span>'
+        f'</div>'
+        f'<p style="margin:0 0 8px;color:#334155;font-size:0.9rem;">{esc_attr(x["desc"])}</p>'
+        f'<a href="index.html?q={quote(x["kw"])}" style="font-size:0.82rem;color:#2563eb;text-decoration:none;font-weight:bold;">🔍 「{esc_attr(x["kw"])}」の関連ノウハウを見る →</a>'
+        f'</div>'
+        for x in reversed(db)
+    ])
+
+    search_box_html = (
+        '<div style="margin-bottom:16px;">'
+        '<input id="gq" type="text" placeholder="用語・解説・カテゴリで絞り込み..." '
+        'style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:6px;border:1px solid #cbd5e1;background:#ffffff;color:#1e293b;font-size:0.95rem;">'
+        f'<a id="olink" href="{esc_attr(other_file)}" style="display:none;margin-top:8px;font-size:0.85rem;color:#2563eb;text-decoration:none;font-weight:bold;"></a>'
+        '</div>'
+    )
+
+    tabs = (
+        f'<div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">'
+        f'<span style="background:#1e3a8a;color:#fff;padding:6px 12px;border-radius:6px;font-size:0.85rem;font-weight:bold;">表示中: {esc_attr(page_title)}</span>'
+        f'<a href="{esc_attr(other_file)}" style="background:#ffffff;color:#2563eb;border:1px solid #cbd5e1;padding:6px 12px;border-radius:6px;font-size:0.85rem;text-decoration:none;font-weight:bold;">⇄ {esc_attr(other_title)}へ切替</a>'
+        f'</div>'
+    )
+
+    s_end = "<" + chr(47) + "script>"
+    d_js = (
+        f'<script>'
+        f'const gq=document.getElementById("gq"),ol=document.getElementById("olink");'
+        f'function df(){{const v=(gq?gq.value:"").toLowerCase().trim();'
+        f'document.querySelectorAll(".g-card").forEach(c=>c.style.display=!v||c.innerText.toLowerCase().includes(v)?"":"none");'
+        f'if(ol){{ol.style.display=v?"block":"none";'
+        f'ol.href="{esc_attr(other_file)}?q="+encodeURIComponent(gq?gq.value:"");'
+        f'ol.textContent="🔍 {esc_attr(other_title)} でプラグイン「"+(gq?gq.value:"")+"」を検索する →"}}}}'
+        f'if(gq){{gq.oninput=df;}}'
+        f'const p=new URLSearchParams(location.search).get("q");'
+        f'if(p&&gq){{gq.value=p;df()}}'
+        f'{s_end}'
+    )
+
+    sl = chr(47)
+    og_d = build_ogp_tags(page_title, role_desc, html_file, False)
+    h = (
+        f'<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8">'
+        f'<meta name="viewport" content="width=device-width, initial-scale=1.0">'
+        f'<title>{esc_attr(page_title)} | {esc_attr(SITE_NAME)}</title>{og_d}<link rel="stylesheet" href="style.css"><{sl}head>'
+        f'<body><header><div class="container"><a href="index.html" class="logo">{esc_attr(SITE_LOGO)}<{sl}a><{sl}div><{sl}header>'
+        f'<main class="container" style="margin-top:24px;"><h1 style="color:#1e3a8a;margin-bottom:10px;">{esc_attr(page_title)}<{sl}h1><p style="color:#475569;margin-bottom:20px;">{esc_attr(role_desc)}<{sl}p>{tabs}{search_box_html}{c_html}<{sl}main>'
+        f'<footer><div class="container">© 2026 {esc_attr(SITE_NAME)} | <a href="privacy.html" style="color:#94a3b8;">プライバシーポリシー・運営者情報<{sl}a><{sl}div><{sl}footer>{d_js}<{sl}body><{sl}html>'
+    )
+    open(f"docs/{html_file}", "w", encoding="utf-8").write(h)
+    return db
+
+g_db = build_dict(
+    DICT_1["db_file"], DICT_1["html_file"], DICT_1["title"], DICT_1["desc"],
+    DICT_1.get("init", DICT_1.get("init_data", [])), DICT_2["html_file"], DICT_2["title"]
+)
+a_db = build_dict(
+    DICT_2["db_file"], DICT_2["html_file"], DICT_2["title"], DICT_2["desc"],
+    DICT_2.get("init", DICT_2.get("init_data", [])), DICT_1["html_file"], DICT_1["title"]
+)
+
+all_terms = [{"t": x["term"], "d": x["desc"], "u": f"{DICT_1['html_file']}?q=" + quote(x["term"])} for x in g_db] + \
+            [{"t": x["term"], "d": x["desc"], "u": f"{DICT_2['html_file']}?q=" + quote(x["term"])} for x in a_db]
+
+top5_idx = sorted(articles_db, key=rank_key, reverse=True)[:5]
+rank_html = "".join([
+    f'<li style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #e2e8f0;">'
+    f'<span style="background:#16a34a;color:#fff;font-size:0.75rem;padding:2px 6px;border-radius:4px;margin-right:6px;">{idx}位</span>'
+    f'<span style="font-size:0.8rem;color:#b45309;font-weight:bold;">🔥 役立ち度 {a["stars"]}pt</span><br>'
+    f'<a href="{esc_attr(a["path"])}" style="color:#1e293b;text-decoration:none;font-size:0.88rem;font-weight:bold;">{esc_attr(a["title"])}</a></li>'
+    for idx, a in enumerate(top5_idx, 1)
+])
+
+sidebar_html = f'''<aside class="sidebar" style="width:310px;flex-shrink:0;">
+  <div class="widget" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;padding:20px;margin-bottom:20px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
+    <img src="logo.png" alt="{esc_attr(SITE_NAME)}" style="width:84px;height:84px;border-radius:50%;border:2px solid #2563eb;object-fit:cover;margin-bottom:10px;">
+    <h3 style="margin:0 0 4px;font-size:1.1rem;color:#1e3a8a;">{esc_attr(SITE_NAME)}</h3>
+    <p style="margin:0 0 10px;font-size:0.8rem;color:#2563eb;font-weight:bold;">運営：{esc_attr(ADMIN_NAME)}</p>
+    <p style="font-size:0.84rem;color:#475569;line-height:1.6;margin:0 0 14px;text-align:left;">{esc_attr(ADMIN_BIO)}</p>
+    <a href="{DICT_1['html_file']}" style="display:block;background:#2563eb;color:#fff;text-decoration:none;padding:10px;border-radius:6px;font-weight:bold;font-size:0.88rem;margin-bottom:8px;">{esc_attr(DICT_1['title'])}</a>
+    <a href="{DICT_2['html_file']}" style="display:block;background:#16a34a;color:#fff;text-decoration:none;padding:10px;border-radius:6px;font-weight:bold;font-size:0.88rem;">{esc_attr(DICT_2['title'])}</a>
+  </div>
+  <div class="widget" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;padding:20px;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
+    <h3 style="margin:0 0 14px;font-size:1.05rem;color:#1e3a8a;border-bottom:2px solid #e2e8f0;padding-bottom:8px;">🔥 人気記事ランキング TOP5</h3>
+    <ul style="list-style:none;padding:0;margin:0;">{rank_html}</ul>
+  </div>
+</aside>'''
+
+# -------------------------------------------------------------
+# 機能1（続き）: トップページの記事一覧カード（make_card）にコンパクトなサムネイルバッジを追加
+# -------------------------------------------------------------
+def make_card(i, a):
+    b = "".join([f'<span style="background:#f1f5f9;color:#2563eb;border:1px solid #cbd5e1;font-size:0.72rem;padding:1px 7px;border-radius:4px;">{t}</span>' for t in TAGS_LIST if t.lower() in (a["title"] + a.get("repo_name", "")).lower()])
+    thumb_svg = generate_eyecatch_svg(a["title"], True)
+    return f'''<article class="card" data-s="{a["stars"]}" data-i="{i}" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
+  <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;">
+    <div style="width:160px;flex-shrink:0;display:none;@media(min-width:600px){{display:block;}}">
+      <a href="{a["path"]}" style="text-decoration:none;">{thumb_svg}</a>
+    </div>
+    <div style="flex:1;min-width:220px;">
+      <div class="meta" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;color:#64748b;font-size:0.82rem;"><span>📅 {a["date"]}</span><span style="color:#b45309;font-weight:bold;">🔥 役立ち度 {a["stars"]}pt</span>{b}</div>
+      <h2 style="margin:0;font-size:1.12rem;line-height:1.45;"><a href="{a["path"]}" style="color:#1e3a8a;text-decoration:none;font-weight:bold;">{esc_attr(a["title"])}</a></h2>
+    </div>
+  </div>
+</article>'''
+
+cards = "\n".join([make_card(i, a) for i, a in enumerate(articles_db)])
+fallback_cards = "\n".join([make_card(i, a) for i, a in enumerate(top5[:3])])
+
+tag_btns_html = "".join([
+    f'<button type="button" class="tb" data-t="{esc_attr(t)}" style="background:#f8fafc;color:#334155;border:1px solid #cbd5e1;padding:5px 10px;border-radius:6px;cursor:pointer;font-size:0.84rem;">{esc_attr(t)}</button>'
+    for t in TAGS_LIST
+])
+
+ui = (
+    '<div style="background:#ffffff;padding:16px;border-radius:10px;border:1px solid #e2e8f0;margin-bottom:20px;box-shadow:0 1px 3px rgba(0,0,0,0.05);">'
+    f'<input id="q" autocomplete="off" placeholder="🔍 記事＆2大用語辞典を横断検索 ({", ".join(TAGS_LIST[:3])}...)" style="width:100%;box-sizing:border-box;padding:10px;background:#ffffff;color:#1e293b;border:1px solid #cbd5e1;border-radius:6px;margin-bottom:10px;">'
+    '<div id="dhit" style="display:none;margin-bottom:10px;"></div>'
+    '<div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;align-items:center;">'
+    '<div style="display:flex;flex-wrap:wrap;gap:6px;">'
+    '<button type="button" class="tb" data-t="" style="background:#1e3a8a;color:#fff;border:1px solid #1e3a8a;padding:5px 10px;border-radius:6px;cursor:pointer;font-size:0.84rem;font-weight:bold;">すべて</button>'
+    f'{tag_btns_html}'
+    '</div>'
+    '<div style="display:flex;align-items:center;gap:6px;">'
+    '<span id="cnt" style="font-size:0.85rem;color:#64748b;margin-right:4px;"></span>'
+    '<button type="button" id="sN" style="background:#1e3a8a;color:#fff;border:1px solid #1e3a8a;padding:5px 10px;border-radius:6px;cursor:pointer;font-size:0.84rem;font-weight:bold;">新着順</button>'
+    '<button type="button" id="sH" style="background:#f8fafc;color:#334155;border:1px solid #cbd5e1;padding:5px 10px;border-radius:6px;cursor:pointer;font-size:0.84rem;">🔥役立ち度順</button>'
+    '</div>'
+    '</div></div>'
+)
+
+no_res_html = (
+    f'<div id="nores" style="display:none;background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;padding:20px;margin-bottom:20px;box-shadow:0 1px 3px rgba(0,0,0,0.05);">'
+    f'<p style="margin:0 0 10px;color:#1e293b;font-weight:bold;">🔍 「<span id="qword" style="color:#2563eb;"></span>」に完全一致するノウハウは見つかりませんでした。</p>'
+    f'<button type="button" id="clrBtn" style="background:#f8fafc;color:#2563eb;border:1px solid #cbd5e1;padding:6px 12px;border-radius:6px;cursor:pointer;font-size:0.85rem;margin-bottom:16px;font-weight:bold;">✕ 検索をクリアして全記事を表示</button>'
+    f'<div id="nearBox" style="display:none;border-top:1px solid #e2e8f0;padding-top:16px;margin-bottom:16px;">'
+    f'<h3 style="margin:0 0 12px;font-size:1rem;color:#1e3a8a;">💡 もしかしてこちらの記事？（関連・近い記事）</h3>'
+    f'<div id="nearList"></div>'
+    f'</div>'
+    f'<div id="popBox" style="border-top:1px solid #e2e8f0;padding-top:16px;">'
+    f'<h3 style="margin:0 0 12px;font-size:1rem;color:#1e3a8a;">🔥 代わりに人気の高い注目ノウハウ TOP3</h3>'
+    f'<div>{fallback_cards}</div>'
+    f'</div>'
+    f'</div>'
+)
+
+t_json = json.dumps(all_terms, ensure_ascii=False)
+s_end = "<" + chr(47) + "script>"
+js = (
+    f'<script>'
+    f'const TD={t_json},dh=document.getElementById("dhit"),q=document.getElementById("q"),l=document.getElementById("list"),'
+    f'cs=[...l.querySelectorAll(".card")],cnt=document.getElementById("cnt"),nr=document.getElementById("nores"),qw=document.getElementById("qword"),'
+    f'nb=document.getElementById("nearBox"),nl=document.getElementById("nearList"),pb=document.getElementById("popBox"),'
+    f'sN=document.getElementById("sN"),sH=document.getElementById("sH"),tbs=[...document.querySelectorAll(".tb")];'
+    f'function setBtn(el,on){{el.style.background=on?"#1e3a8a":"#f8fafc";el.style.color=on?"#fff":"#334155";el.style.borderColor=on?"#1e3a8a":"#cbd5e1";el.style.fontWeight=on?"bold":"normal"}}'
+    f'function syncTb(){{const v=q.value.trim().toLowerCase();tbs.forEach(b=>setBtn(b,b.dataset.t.toLowerCase()===v))}}'
+    f'function f(){{const rawV=q.value.trim(),v=rawV.toLowerCase();let n=0;'
+    f'cs.forEach(c=>{{const m=c.innerText.toLowerCase().includes(v);c.style.display=m?"":"none";if(m)n++}});'
+    f'cnt.textContent=n+"件";syncTb();'
+    f'if(nr){{if(v&&n===0){{nr.style.display="block";if(qw)qw.textContent=rawV;'
+    f'const ws=v.split(/[\\s\\u3000・、,/]+/).filter(w=>/[^\\x00-\\x7F]/.test(w)?w.length>=1:w.length>=2);'
+    f'const scored=ws.length?cs.map(c=>{{const t=c.innerText.toLowerCase();const sc=ws.reduce((a,w)=>a+(t.includes(w)?1:0),0);return{{c,sc}}}}).filter(x=>x.sc>0).sort((a,b)=>b.sc-a.sc).slice(0,3):[];'
+    f'if(scored.length>0){{nb.style.display="block";pb.style.display="none";nl.innerHTML=scored.map(x=>x.c.outerHTML.replace(\'style="display: none;"\',\'\').replace(\'style="display:none"\',\'\')).join("")}}'
+    f'else{{nb.style.display="none";pb.style.display="block"}}}}else{{nr.style.display="none"}}}}'
+    f'const hs=v?TD.filter(x=>(x.t+x.d).toLowerCase().includes(v)).slice(0,3):[];'
+    f'dh.style.display=hs.length?"block":"none";'
+    f'dh.innerHTML=hs.map(x=>`<a href="${{x.u}}" style="display:block;background:#ffffff;border:1px solid #e2e8f0;border-left:4px solid #2563eb;padding:10px 12px;margin-bottom:6px;border-radius:6px;text-decoration:none;box-shadow:0 1px 2px rgba(0,0,0,0.03);"><strong style="color:#1e3a8a;font-size:0.88rem;">📖 用語解説: ${{x.t}}</strong><div style="color:#475569;font-size:0.82rem;margin-top:2px;">${{x.d}}</div></a>`).join("")}}'
+    f'q.oninput=f;'
+    f'document.getElementById("clrBtn").onclick=()=>{{q.value="";f();q.focus()}};'
+    f'tbs.forEach(b=>b.onclick=()=>{{q.value=b.dataset.t;f()}});'
+    f'sN.onclick=()=>{{cs.sort((a,b)=>a.dataset.i-b.dataset.i).forEach(c=>l.appendChild(c));setBtn(sN,true);setBtn(sH,false)}};'
+    f'sH.onclick=()=>{{cs.sort((a,b)=>b.dataset.s-a.dataset.s).forEach(c=>l.appendChild(c));setBtn(sN,false);setBtn(sH,true)}};'
+    f'const p=new URLSearchParams(location.search).get("q");if(p){{q.value=p;f()}}else{{f()}}'
+    f'{s_end}'
+)
+
+sl = chr(47)
+top_ranking_html = get_agent_ranking_html(is_article_page=False)
+
+idx_body = (
+    f'<body><header><div class="container"><a href="index.html" class="logo">{esc_attr(SITE_LOGO)}</a>'
+    f'<p style="margin:6px 0 0;font-size:0.9rem;color:#cbd5e1;">{esc_attr(SITE_DESC)}</p></div></header>'
+    f'<div class="container" style="display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap;margin-top:24px;">'
+    f'<main style="flex:1;min-width:300px;">{ui}{top_ranking_html}{no_res_html}<div id="list">{cards}</div></main>{sidebar_html}</div>'
+    f'<footer><div class="container">© 2026 {esc_attr(SITE_NAME)} | <a href="privacy.html" style="color:#94a3b8;">プライバシーポリシー・運営者情報<{sl}a><{sl}div><{sl}footer>{js}<{sl}body><{sl}html>'
+)
+
+idx_og = build_ogp_tags(SITE_NAME, SITE_DESC, "", False)
+idx_h = (
+    f'<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8">'
+    f'<meta name="viewport" content="width=device-width, initial-scale=1.0">'
+    f'<title>{esc_attr(SITE_NAME)} | {esc_attr(AREA_NAME)}の転職ノウハウ＆エージェント比較</title>{idx_og}'
+    f'<link rel="stylesheet" href="style.css"><{sl}head>'
+)
+
+open("docs/index.html", "w", encoding="utf-8").write(idx_h + idx_body)
+
+privacy_title = "プライバシーポリシー・運営者情報"
+privacy_og = build_ogp_tags(privacy_title, SITE_DESC, "privacy.html", False)
+github_profile_url = f"https://github.com/{owner_slug}"
+privacy_html = f'''<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>{esc_attr(privacy_title)} | {esc_attr(SITE_NAME)}</title>{privacy_og}<link rel="stylesheet" href="style.css"></head><body><header><div class="container"><a href="index.html" class="logo">{esc_attr(SITE_LOGO)}</a><p style="margin:6px 0 0;font-size:0.9rem;color:#cbd5e1;">{esc_attr(SITE_DESC)}</p></div></header><main class="container" style="margin-top:24px;"><div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;padding:24px;box-shadow:0 1px 3px rgba(0,0,0,0.05);"><h1 style="color:#1e3a8a;margin:0 0 16px;font-size:1.6rem;">{esc_attr(privacy_title)}</h1><p style="color:#475569;margin:0 0 24px;line-height:1.7;">本サイト「{esc_attr(SITE_NAME)}」における運営者情報、個人情報の取り扱い、広告配信、免責事項および著作権について定めます。</p><section style="margin-bottom:24px;"><h2 style="color:#1e3a8a;font-size:1.2rem;border-bottom:2px solid #e2e8f0;padding-bottom:6px;margin:0 0 12px;">1. 運営者情報</h2><table style="width:100%;border-collapse:collapse;font-size:0.92rem;"><tr><th style="width:180px;text-align:left;background:#f8fafc;border:1px solid #cbd5e1;padding:10px;color:#1e293b;">サイト名</th><td style="border:1px solid #cbd5e1;padding:10px;color:#334155;">{esc_attr(SITE_NAME)}</td></tr><tr><th style="text-align:left;background:#f8fafc;border:1px solid #cbd5e1;padding:10px;color:#1e293b;">サイトURL</th><td style="border:1px solid #cbd5e1;padding:10px;color:#334155;"><a href="{esc_attr(SITE_URL)}/" style="color:#2563eb;text-decoration:none;">{esc_attr(SITE_URL)}/</a></td></tr><tr><th style="text-align:left;background:#f8fafc;border:1px solid #cbd5e1;padding:10px;color:#1e293b;">運営者</th><td style="border:1px solid #cbd5e1;padding:10px;color:#334155;">{esc_attr(ADMIN_NAME)}</td></tr><tr><th style="text-align:left;background:#f8fafc;border:1px solid #cbd5e1;padding:10px;color:#1e293b;">サイト内容</th><td style="border:1px solid #cbd5e1;padding:10px;color:#334155;">{esc_attr(SITE_DESC)}</td></tr><tr><th style="text-align:left;background:#f8fafc;border:1px solid #cbd5e1;padding:10px;color:#1e293b;">お問い合わせ</th><td style="border:1px solid #cbd5e1;padding:10px;color:#334155;">ご連絡は <a href="{esc_attr(github_profile_url)}" target="_blank" rel="noopener noreferrer" style="color:#2563eb;text-decoration:none;">GitHubプロフィール（@{esc_attr(owner_slug)}）</a> または各記事下部のコメントフォームよりお願いいたします。</td></tr></table></section><section style="margin-bottom:24px;"><h2 style="color:#1e3a8a;font-size:1.2rem;border-bottom:2px solid #e2e8f0;padding-bottom:6px;margin:0 0 12px;">2. 広告の配信・アフィリエイトプログラムについて</h2><p style="color:#334155;line-height:1.75;margin:0 0 10px;">当サイトは、A8.net、もしもアフィリエイト等の第三者配信アフィリエイトプログラムを利用しています。これらの広告配信事業者は、ユーザーの興味に応じた商品やサービスを表示するため、Cookie（クッキー）を使用することがあります。</p><p style="color:#334155;line-height:1.75;margin:0;">Cookieを無効にする設定や、アフィリエイトプログラムに関する詳細は各ASPおよびブラウザの設定をご確認ください。なお、Cookieによって個人を特定する情報は収集されません。</p></section><section style="margin-bottom:24px;"><h2 style="color:#1e3a8a;font-size:1.2rem;border-bottom:2px solid #e2e8f0;padding-bottom:6px;margin:0 0 12px;">3. 免責事項</h2><p style="color:#334155;line-height:1.75;margin:0 0 10px;">当サイトに掲載する記事・比較情報・用語解説は、公開時点の情報をもとに作成していますが、正確性や完全性を保証するものではありません。特に転職エージェントの取扱求人、対応エリア、サポート体制、キャンペーン等のサービス内容は随時変動するため、お申し込みやご利用の際は必ず各公式サイトにて最新情報をご確認ください。</p><p style="color:#334155;line-height:1.75;margin:0;">当サイトの利用や外部リンク先での取引・契約等によって生じたいかなる損害についても、運営者は一切の責任を負いかねます。</p></section><section style="margin-bottom:8px;"><h2 style="color:#1e3a8a;font-size:1.2rem;border-bottom:2px solid #e2e8f0;padding-bottom:6px;margin:0 0 12px;">4. 著作権・リンクについて</h2><p style="color:#334155;line-height:1.75;margin:0 0 10px;">当サイトに掲載されている文章、SVGバナー、構成その他のコンテンツの著作権は、{esc_attr(SITE_NAME)}（運営：{esc_attr(ADMIN_NAME)}）または正当な権利を有する第三者に帰属します。法的に認められる引用の範囲を超えて無断転載・複製・再配布することを禁じます。</p><p style="color:#334155;line-height:1.75;margin:0;">当サイトへのリンクは原則として自由ですが、公序良俗に反するサイトやインラインフレーム等による表示はお控えください。</p></section><div style="margin-top:24px;"><a href="index.html" style="color:#2563eb;text-decoration:none;font-weight:bold;">← トップページへ戻る</a></div></div></main><footer><div class="container">© 2026 {esc_attr(SITE_NAME)} | <a href="privacy.html" style="color:#94a3b8;">プライバシーポリシー・運営者情報</a></div></footer></body></html>'''
+open("docs/privacy.html", "w", encoding="utf-8").write(privacy_html)
+
+urls = [
+    f"<url><loc>{SITE_URL}/</loc></url>",
+    f"<url><loc>{SITE_URL}/privacy.html</loc></url>",
+    f"<url><loc>{SITE_URL}/{DICT_1['html_file']}</loc></url>",
+    f"<url><loc>{SITE_URL}/{DICT_2['html_file']}</loc></url>",
+] + [f"<url><loc>{SITE_URL}/{a['path']}</loc></url>" for a in articles_db]
+sm_u = "http:" + sl*2 + "www." + "sitemaps.org" + sl + "schemas" + sl + "sitemap" + sl + "0.9"
+open("docs/sitemap.xml", "w", encoding="utf-8").write(f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="{sm_u}">' + "".join(urls) + "</urlset>")
