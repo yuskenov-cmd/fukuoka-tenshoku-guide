@@ -187,7 +187,7 @@ def ensure_dialogue_labels(body_html: str) -> str:
 
     # 2. すでに縦並びコンテナで包まれている箇所の重複ラップを避けつつ、SVG＋短いラベルで統一
     def _build_wrapped(svg_html: str) -> str:
-        is_advisor = "#16a34a" in svg_html or "#86efac" in svg_html
+    is_advisor = any(c in svg_html for c in ("#16a34a", "#86efac", "#1e3a8a", "#0284c7", "#2563eb"))
         role_text = "編集部" if is_advisor else "求職者"
         label_style = advisor_label_style if is_advisor else seeker_label_style
         return (
@@ -205,7 +205,7 @@ def ensure_dialogue_labels(body_html: str) -> str:
         def _replace_slot(m: re.Match) -> str:
             idx = int(m.group(1))
             svg_html = svg_slots[idx]
-            is_advisor = "#16a34a" in svg_html or "#86efac" in svg_html
+            is_advisor = any(c in svg_html for c in ("#16a34a", "#86efac", "#1e3a8a", "#0284c7", "#2563eb"))
             role_text = "編集部" if is_advisor else "求職者"
             label_style = advisor_label_style if is_advisor else seeker_label_style
             return f'{svg_html}<span style="{label_style}">{role_text}</span>'
