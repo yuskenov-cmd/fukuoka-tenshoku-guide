@@ -10,35 +10,35 @@ if not os.path.exists(CONFIG_FILE):
 with open(CONFIG_FILE, "r", encoding="utf-8") as f:
     config = json.load(f)
 
-SITE_URL         = config.get("site_url", "https://yuskenov-cmd.github.io/ai-agent-recipe").rstrip("/")
-SITE_NAME        = config.get("site_name", "AI Agent Lab JP")
-SITE_LOGO        = config.get("site_logo", "🧪 AI Agent Lab JP")
-SITE_DESC        = config.get("site_desc", "海外の最新AIエージェント・n8n・MCP自動化ワークフローを毎日自動解析＆日本語化する技術メディア")
-AREA_NAME        = config.get("area_name", "AIエージェント・自動化")
-ADMIN_NAME       = config.get("admin_name", "Yuske")
-ADMIN_BIO        = config.get("admin_bio", "海外の最新AIエージェント・n8n・MCP・Dify等の自動化ワークフローを毎日収集・検証・日本語解説。実務即戦力のノウハウを配信中。")
-TAGS_LIST        = config.get("tags", ["n8n", "MCP", "Dify", "Gemini", "AIエージェント", "自動化", "ワークフロー"])
+SITE_URL         = config.get("site_url", "https://example.github.io/fukuoka-career").rstrip("/")
+SITE_NAME        = config.get("site_name", "福岡キャリアナビ")
+SITE_LOGO        = config.get("site_logo", "💼 福岡キャリアナビ")
+SITE_DESC        = config.get("site_desc", "福岡（天神・博多・北九州）の転職ノウハウ・年収相場・おすすめ転職エージェントを解説するキャリア支援メディア")
+AREA_NAME        = config.get("area_name", "福岡転職・キャリア")
+ADMIN_NAME       = config.get("admin_name", "福岡キャリア編集部")
+ADMIN_BIO        = config.get("admin_bio", "福岡エリア（天神・博多・北九州）の最新求人動向・年収相場・転職エージェント活用法を分かりやすく解説。納得のいくキャリア選択をサポートします。")
+TAGS_LIST        = config.get("tags", ["福岡転職", "天神", "博多", "北九州", "年収相場", "転職エージェント", "キャリア"])
 DICT_1           = config.get("dict_1", {
     "db_file": "glossary_db.json",
     "html_file": "glossary.html",
-    "title": "⚙️ AI自動化・MCP用語辞典",
-    "desc": "n8n、MCP、Dify、LangGraph等の自動化・エージェント構築に必須の専門用語を網羅",
-    "init": [{"term": "MCP (Model Context Protocol)", "cat": "プロトコル", "kw": "MCP", "desc": "LLMと外部ツール・データを標準化して接続するプロトコル。"}]
+    "title": "📘 転職・キャリア基礎用語辞典",
+    "desc": "求人票の読み方、雇用形態、選考対策、年収交渉など転職活動に必須の用語を網羅",
+    "init": [{"term": "非公開求人", "cat": "求人", "kw": "非公開求人", "desc": "一般の転職サイトには掲載されず、転職エージェント経由でのみ紹介される求人。"}]
 })
 DICT_2           = config.get("dict_2", {
     "db_file": "ai_dict_db.json",
     "html_file": "ai-dict.html",
-    "title": "🧠 最新AI・LLM基礎用語辞典",
-    "desc": "RAG、ファインチューニング、プロンプトエンジニアリング等のAI・LLM基礎用語を解説",
-    "init": [{"term": "RAG (Retrieval-Augmented Generation)", "cat": "手法", "kw": "RAG", "desc": "検索拡張生成。外部知識を取り込み幻覚を抑制する手法。"}]
+    "title": "🏙️ 福岡エリア・業界用語辞典",
+    "desc": "天神・博多・北九州の主要産業や地場企業、福岡転職で知っておきたい業界用語を解説",
+    "init": [{"term": "天神ビッグバン", "cat": "エリア動向", "kw": "天神", "desc": "福岡市天神地区の建て替え促進プロジェクト。IT企業やオフィス需要の拡大に伴い求人も増加。"}]
 })
 AGENTS           = config.get("agents", [
-    {"rank":1,"name":"ミライサーバー","catch":"コスパ最強・高速NVMe","area_spec":"全国対応","job_count":"無制限","strong":"月額462円〜・初期費用0円","url":"https://px.a8.net/svt/ejp?a8mat=ZYP6S4+8Q7Q9M+2N40+BWDT","btn":"公式サイトで詳細を見る →"},
-    {"rank":2,"name":"お名前.com レンタルサーバー","catch":"国内シェアNo.1・安心サポート","area_spec":"全国対応","job_count":"無制限","strong":"月額990円〜・独自ドメイン永久無料","url":"https://px.a8.net/svt/ejp?a8mat=ZYP6S4+8Q7Q9M+2N40+BWDT","btn":"公式サイトで詳細を見る →"}
+    {"rank":1,"name":"おすすめ転職エージェントA","catch":"福岡・九州エリアの求人に強い","area_spec":"福岡・天神・博多・北九州","job_count":"豊富","strong":"地場優良企業から大手まで幅広く対応","url":"#","btn":"公式サイトで詳細を見る →"},
+    {"rank":2,"name":"おすすめ転職エージェントB","catch":"年収アップ・キャリア転職に特化","area_spec":"全国対応（福岡拠点あり）","job_count":"非公開求人多数","strong":"手厚い面接対策・書類添削サポート","url":"#","btn":"公式サイトで詳細を見る →"}
 ])
 
-owner_slug = SITE_URL.split("//")[-1].split(".")[0] if "github.io" in SITE_URL else "yuskenov-cmd"
-repo_slug  = SITE_URL.split("github.io/")[-1].strip("/") if "github.io" in SITE_URL else "ai-agent-recipe"
+owner_slug = SITE_URL.split("//")[-1].split(".")[0] if "github.io" in SITE_URL else "owner"
+repo_slug  = SITE_URL.split("github.io/")[-1].strip("/") if "github.io" in SITE_URL else "fukuoka-career"
 
 client = genai.Client(api_key=os.environ["GEMINI_API_KEY"], http_options=types.HttpOptions(timeout=120000))
 os.makedirs("docs/articles", exist_ok=True)
@@ -54,7 +54,10 @@ NG_WORDS = [
     "宇宙", "デブリ", "衛星", "発電所", "原子力", "クリーンルーム", "半導体製造装置",
     "手術", "臨床試験", "治験", "スマートシティ", "交通信号", "都市ガス", "港湾クレーン",
     "軌道制御", "スマートグリッド", "蓄電池", "反社", "反社会的勢力", "闇バイト",
-    "治療", "診断", "医薬品", "農業", "プラント", "金融", "医療", "病院"
+    "治療", "診断", "医薬品", "農業", "プラント", "金融", "医療", "病院",
+    # 旧テスト記事・前身サイト（自動化系）クリーンアップ用ワード
+    "不動産テック自動化", "スクレイピング", "playwright", "ai agent lab",
+    "n8n", "dify", "mcp", "ワークフロー", "レンタルサーバー", "ミライサーバー", "お名前.com"
 ]
 
 def is_valid_content(text):
@@ -91,7 +94,7 @@ def build_json_ld(title, date_str, url_str):
     return f'<script type="application/ld+json">{js}</script>'
 
 def get_related_html(curr_title, curr_path, db, prefix="../"):
-    words = [t.lower() for t in TAGS_LIST] + [AREA_NAME.lower(), "n8n", "MCP", "Dify", "Gemini", "ワークフロー", "自動化"]
+    words = [t.lower() for t in TAGS_LIST] + [AREA_NAME.lower(), "転職", "福岡", "天神", "博多", "北九州", "年収", "面接", "エージェント"]
     hits = [w for w in words if w in curr_title.lower()]
     pool = [x for x in db if x.get("path") != curr_path]
     scored = []
@@ -172,17 +175,17 @@ def generate_comparison_bar_chart(title: str, items: list[tuple[str, int, str]])
 # ===================== カテゴリ判定（記事メタバー用） =====================
 def get_category_label(title: str) -> str:
     t = title.lower()
-    if any(w in t for w in ["n8n", "workflow", "ワークフロー", "自動化", "ノード"]):
-        return "n8n・ワークフロー"
-    if any(w in t for w in ["mcp", "model context protocol", "プロトコル", "ツール連携"]):
-        return "MCP・プロトコル"
-    if any(w in t for w in ["dify", "アプリ", "チャットボット", "ノーコード"]):
-        return "Dify・ノーコード"
-    if any(w in t for w in ["gemini", "llm", "プロンプト", "モデル", "生成ai"]):
-        return "Gemini・LLM"
-    if any(w in t for w in ["エージェント", "agent", "自律", "マルチエージェント"]):
-        return "AIエージェント"
-    return "AI自動化・ノウハウ"
+    if any(w in t for w in ["エージェント", "サイト", "比較", "おすすめ"]):
+        return "エージェント比較"
+    if any(w in t for w in ["年収", "給与", "相場", "手取り"]):
+        return "年収・給与相場"
+    if any(w in t for w in ["面接", "職務経歴書", "履歴書", "志望動機", "選考"]):
+        return "書類・面接対策"
+    if any(w in t for w in ["天神", "博多", "北九州", "福岡", "uターン", "iターン"]):
+        return "福岡エリア動向"
+    if any(w in t for w in ["20代", "30代", "未経験", "キャリア", "女性"]):
+        return "キャリア戦略"
+    return "転職ノウハウ"
 
 # ===================== 記事メタ情報バー生成 =====================
 def build_article_meta_bar(title: str, date_str: str, body_html: str, update_str: str = "") -> str:
@@ -198,8 +201,8 @@ def build_article_meta_bar(title: str, date_str: str, body_html: str, update_str
 </div>'''
 
 # ===================== 監修表記 =====================
-SUPERVISOR_HTML = '''<div style="margin-top:8px;margin-bottom:24px;padding:12px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:0.85rem;color:#475569;line-height:1.6;">
-  <strong style="color:#1e3a8a;">監修・執筆：</strong>福岡キャリア編集部
+SUPERVISOR_HTML = f'''<div class="supervisor-box" style="margin-top:8px;margin-bottom:24px;padding:12px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:0.85rem;color:#475569;line-height:1.6;">
+  <strong style="color:#1e3a8a;">監修・執筆：</strong>{esc_attr(ADMIN_NAME)}
 </div>'''
 
 # ===================== ランキング順位バッジ =====================
@@ -213,7 +216,7 @@ def get_rank_badge(idx: int) -> str:
         return RANK_BADGES[idx]
     return '<span style="background:#e2e8f0;color:#64748b;font-weight:bold;font-size:0.7rem;padding:2px 8px;border-radius:999px;">{idx}位</span>'.format(idx=idx)
 
-# ===================== Wikimedia Commons 画像取得（厳格フィルタ） =====================
+# ===================== Wikimedia Commons 画像取得（厳格フィルタ＆フォールバック） =====================
 BANNED_WORDS = [
     "book", "page", "scan", "vol", "manuscript", "diary", "letter",
     "17", "18", "19", "pdf", "logo", "icon", "diagram", "illustration",
@@ -222,17 +225,13 @@ BANNED_WORDS = [
 ]
 ALLOWED_EXTS = (".jpg", ".jpeg")
 
-def fetch_auto_image(keyword: str) -> str | None:
-    ua = f"AI-Agent-Lab-JP/1.0 (https://github.com/{owner_slug}/{repo_slug}; contact: {owner_slug}@github)"
+def _search_wikimedia_image(query: str, ua: str, ctx) -> str | None:
     api_url = (
         "https://commons.wikimedia.org/w/api.php?"
-        f"action=query&list=search&srsearch={urllib.parse.quote(keyword)}"
+        f"action=query&list=search&srsearch={urllib.parse.quote(query)}"
         "&srnamespace=6&srlimit=20&format=json"
     )
     req = urllib.request.Request(api_url, headers={"User-Agent": ua})
-    ctx = ssl.create_default_context()
-    ctx.check_hostname = False
-    ctx.verify_mode = ssl.CERT_NONE
     try:
         with urllib.request.urlopen(req, timeout=15, context=ctx) as res:
             data = json.load(res)
@@ -281,18 +280,41 @@ def fetch_auto_image(keyword: str) -> str | None:
                     return url
     return None
 
+def fetch_auto_image(keyword: str) -> str | None:
+    ua = f"FukuokaCareerMedia/1.0 (https://github.com/{owner_slug}/{repo_slug}; contact: {owner_slug}@github)"
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+
+    fallback_queries = [
+        keyword,
+        "modern office business meeting",
+        "business meeting office",
+        "office workplace",
+        "business",
+        "office",
+    ]
+    seen_q = set()
+    for q in fallback_queries:
+        ql = q.strip().lower()
+        if not ql or ql in seen_q:
+            continue
+        seen_q.add(ql)
+        hit = _search_wikimedia_image(q, ua, ctx)
+        if hit:
+            return hit
+    return None
+
 def get_search_keyword(title: str) -> str:
     t = title.lower()
-    if any(w in t for w in ["n8n", "workflow", "ワークフロー", "自動化", "ノード", "ノーコード"]):
-        return "modern office business meeting"
-    if any(w in t for w in ["mcp", "protocol", "プロトコル", "ツール連携", "function calling"]):
-        return "software developer coding laptop"
-    if any(w in t for w in ["dify", "chatbot", "ノーコード", "アプリ構築"]):
-        return "team collaboration office workspace"
-    if any(w in t for w in ["gemini", "llm", "プロンプト", "生成ai", "モデル"]):
-        return "data scientist AI development"
-    if any(w in t for w in ["エージェント", "agent", "自律", "マルチエージェント"]):
+    if any(w in t for w in ["面接", "面談", "エージェント", "相談"]):
+        return "business interview office meeting"
+    if any(w in t for w in ["年収", "給与", "評価", "キャリア"]):
         return "corporate team discussion office"
+    if any(w in t for w in ["天神", "博多", "北九州", "福岡", "オフィス"]):
+        return "modern office workplace city"
+    if any(w in t for w in ["履歴書", "職務経歴書", "書類"]):
+        return "business person laptop office"
     return "modern office business meeting"
 
 # ===================== エージェントランキング（CTA） =====================
@@ -318,7 +340,7 @@ def get_agent_ranking_html(is_article_page=False):
   <p style="margin:0 0 10px;font-size:0.9rem;color:#0f172a;font-weight:bold;">{catch}</p>
   <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:10px 12px;font-size:0.85rem;line-height:1.6;margin-bottom:12px;">
     <div style="color:#475569;"><strong style="color:#1e293b;">📍 対応：</strong> {area_spec}</div>
-    <div style="color:#475569;"><strong style="color:#1e293b;">💼 プラン：</strong> {job_count}</div>
+    <div style="color:#475569;"><strong style="color:#1e293b;">💼 求人数：</strong> {job_count}</div>
     <div style="color:#475569;"><strong style="color:#1e293b;">✨ 強み：</strong> {strong}</div>
   </div>
   <p style="margin:0;text-align:center;">
@@ -327,10 +349,10 @@ def get_agent_ranking_html(is_article_page=False):
 </div>'''
         cards.append(c)
     cards_html = "\n".join(cards)
-    title_text = "🏆 おすすめレンタルサーバー比較ランキング（PR）"
+    title_text = f"🏆 {AREA_NAME}おすすめ転職エージェント比較ランキング（PR）"
     return f'''<div class="ad-box agent-ranking-box" style="background:#ffffff;border:2px solid #cbd5e1;border-radius:10px;padding:20px;margin:24px 0;box-shadow:0 4px 6px -1px rgba(0,0,0,0.05);">
   <p style="margin:0 0 8px;font-size:0.75rem;color:#64748b;text-align:right;">※本ページはプロモーションが含まれています（PR）</p>
-  <h3 style="margin:0 0 14px;font-size:1.15rem;color:#1e3a8a;border-bottom:2px solid #e2e8f0;padding-bottom:10px;">{title_text}</h3>
+  <h3 style="margin:0 0 14px;font-size:1.15rem;color:#1e3a8a;border-bottom:2px solid #e2e8f0;padding-bottom:10px;">{esc_attr(title_text)}</h3>
   {cards_html}
 </div>'''
 
@@ -396,7 +418,7 @@ today = now_jst.strftime("%Y-%m-%d")
 today_str = today
 
 recent_blob = " ".join([(a.get("title") or "") for a in articles_db[:4]]).lower()
-trend_keywords = [w.lower() for w in TAGS_LIST] + ["n8n", "mcp", "dify", "gemini", "ワークフロー", "自動化", "エージェント"]
+trend_keywords = [w.lower() for w in TAGS_LIST] + ["福岡", "天神", "博多", "北九州", "転職", "年収", "エージェント"]
 
 def rank_key(art):
     try:
@@ -407,7 +429,7 @@ def rank_key(art):
     freshness_penalty = min(15, days * 0.4)
     t_low = (art.get("title") or "").lower()
     trend_boost = min(6, sum(2 for w in trend_keywords if w in t_low))
-    utility_boost = min(4, sum(2 for w in ["完全ガイド", "徹底比較", "コツ", "対策", "実践", "失敗", "成功", "チュートリアル"] if w in t_low))
+    utility_boost = min(4, sum(2 for w in ["完全ガイド", "徹底比較", "コツ", "対策", "実践", "失敗", "成功", "年収相場"] if w in t_low))
     seed_src = f"{art.get('title', '')}:{today_str}".encode("utf-8")
     daily_jitter = (int(hashlib.md5(seed_src).hexdigest()[:8], 16) % 100) / 100.0
     base_stars = art.get("stars")
@@ -436,7 +458,7 @@ def build_dict(db_file, html_file, page_title, role_desc, init_data, other_file,
     for art in articles_db[:2]:
         try:
             raw = ask_gemini(
-                f"{role_desc}の中からエンジニア・自動化担当者に役立つ専門用語を1つ選びJSONのみ出力(```不要)。既存({','.join(list(known)[:25])})除外。"
+                f"{role_desc}の中から{AREA_NAME}の求職者に役立つ用語を1つ選びJSONのみ出力(```不要)。既存({','.join(list(known)[:25])})除外。"
                 f'形式:{{"term":"用語","cat":"分類","kw":"検索語","desc":"80文字程度のわかりやすい解説"}}\n記事タイトル:{art["title"]}'
             )
             cleaned = raw.replace("```json", "").replace("```", "").strip()
@@ -462,7 +484,7 @@ def build_dict(db_file, html_file, page_title, role_desc, init_data, other_file,
         f'<span style="background:#f1f5f9;color:#475569;font-size:0.75rem;padding:2px 8px;border-radius:10px;border:1px solid #cbd5e1;">{esc_attr(x["cat"])}</span>'
         f'</div>'
         f'<p style="margin:0 0 8px;color:#334155;font-size:0.9rem;">{esc_attr(x["desc"])}</p>'
-        f'<a href="index.html?q={quote(x["kw"])}" style="font-size:0.82rem;color:#2563eb;text-decoration:none;font-weight:bold;">🔍 「{esc_attr(x["kw"])}」の関連ノウハウを見る →</a>'
+        f'<a href="index.html?q={quote(x["kw"])}" style="font-size:0.82rem;color:#2563eb;text-decoration:none;font-weight:bold;">🔍 「{esc_attr(x["kw"])}」の関連記事を見る →</a>'
         f'</div>'
         for x in reversed(db)
     ])
@@ -516,9 +538,9 @@ def rebuild_existing_articles():
     """docs/articles/ 内の既存HTMLを最新テンプレート・デザイン・画像で再生成"""
     global owner_slug, repo_slug
     if not owner_slug:
-        owner_slug = SITE_URL.split("//")[-1].split(".")[0] if "github.io" in SITE_URL else "yuskenov-cmd"
+        owner_slug = SITE_URL.split("//")[-1].split(".")[0] if "github.io" in SITE_URL else "owner"
     if not repo_slug:
-        repo_slug = SITE_URL.split("github.io/")[-1].strip("/") if "github.io" in SITE_URL else "ai-agent-recipe"
+        repo_slug = SITE_URL.split("github.io/")[-1].strip("/") if "github.io" in SITE_URL else "fukuoka-career"
 
     sl = "/"
     articles_dir = "docs/articles"
@@ -553,8 +575,10 @@ def rebuild_existing_articles():
             body_match = re.search(r'<div[^>]*class="article-content"[^>]*>(.*?)</div>\s*</div>\s*</div>', html_content, re.DOTALL)
         body = body_match.group(1).strip() if body_match else ""
 
-        # 古いメタバー・役立ち度・アイキャッチ・重複タイトルバナーを除去
+        # 古いメタバー・役立ち度・監修表記（重複防止）・アイキャッチ・重複タイトルバナーを除去
         body = re.sub(r'<div class="article-meta-bar"[^>]*>.*?</div>', '', body, flags=re.DOTALL)
+        body = re.sub(r'<div class="supervisor-box"[^>]*>.*?</div>', '', body, flags=re.DOTALL)
+        body = re.sub(r'<div[^>]*>[^<]*<strong[^>]*>\s*監修・執筆[：:]\s*</strong>.*?</div>', '', body, flags=re.DOTALL)
         body = re.sub(r'<div class="meta"[^>]*>.*?役立ち度.*?</div>', '', body, flags=re.DOTALL)
         body = re.sub(r'🔥\s*役立ち度\s*\d+pt', '', body)
         body = re.sub(r'<div[^>]*style="[^"]*background:#1e3a8a[^"]*"[^>]*>.*?</div>', '', body, flags=re.DOTALL)
@@ -581,8 +605,8 @@ def rebuild_existing_articles():
             photo_html = f'''<div style="margin:20px 0 28px 0;text-align:center;">
   <svg xmlns="[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)" viewBox="0 0 800 450" width="100%" height="auto" style="border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,0.08);background:#f8fafc;">
     <rect width="800" height="450" fill="#e2e8f0"/>
-    <text x="400" y="210" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="18" font-weight="500" text-anchor="middle">AI Agent Lab JP</text>
-    <text x="400" y="240" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="14" text-anchor="middle">ビジネスワークスペース イメージ</text>
+    <text x="400" y="210" fill="#475569" font-family="system-ui, sans-serif" font-size="22" font-weight="600" text-anchor="middle">{esc_attr(SITE_NAME)}</text>
+    <text x="400" y="245" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="14" text-anchor="middle">ビジネス・オフィス イメージ</text>
   </svg>
   <figcaption style="margin-top:8px;font-size:0.82rem;color:#64748b;text-align:center;">
     画像出典: <a href="[https://commons.wikimedia.org/](https://commons.wikimedia.org/)" target="_blank" rel="noopener noreferrer" style="color:#2563eb;text-decoration:underline;">Wikimedia Commons</a>（プレースホルダー）
@@ -599,10 +623,10 @@ def rebuild_existing_articles():
         stars = calc_practical_score(title, body)
 
         ad_block = get_agent_ranking_html(is_article_page=True)
-        notice_html = f'<div style="background:#ffffff;border-left:4px solid #d97706;border:1px solid #e2e8f0;padding:12px 16px;margin:20px 0;font-size:0.84rem;color:#475569;line-height:1.6;box-shadow:0 1px 2px rgba(0,0,0,0.03);"><strong>※ 免責・注意事項：</strong>本記事は{AREA_NAME}の公開技術情報・公式ドキュメント・実務検証結果をもとに構成した情報です。各ツール・サービスの仕様やAPIはバージョンにより変動するため、最新情報は必ず各公式ドキュメントをご確認ください。</div>'
+        notice_html = f'<div style="background:#ffffff;border-left:4px solid #d97706;border:1px solid #e2e8f0;padding:12px 16px;margin:20px 0;font-size:0.84rem;color:#475569;line-height:1.6;box-shadow:0 1px 2px rgba(0,0,0,0.03);"><strong>※ 免責・注意事項：</strong>本記事は{AREA_NAME}の公開統計・求人動向をもとに構成した参考情報です。各転職エージェントの求人状況やサポート内容は時期により変動するため、最新情報は必ず各公式サイトをご確認ください。</div>'
 
         rel_art = get_related_html(title, f"articles/{fname}", articles_db, ".." + sl)
-        giscus_html = f'<div style="margin-top:32px;padding-top:20px;border-top:1px solid #e2e8f0;"><h3 style="font-size:1.1rem;margin-bottom:14px;color:#1e3a8a;">💬 技術相談・質問コメント</h3><script src="[https://utteranc.es](https://utteranc.es){sl}client.js" repo="{owner_slug}{sl}{repo_slug}" issue-term="pathname" theme="github-light" crossorigin="anonymous" async></script></div>'
+        giscus_html = f'<div style="margin-top:32px;padding-top:20px;border-top:1px solid #e2e8f0;"><h3 style="font-size:1.1rem;margin-bottom:14px;color:#1e3a8a;">💬 キャリア相談・質問コメント</h3><script src="[https://utteranc.es](https://utteranc.es){sl}client.js" repo="{owner_slug}{sl}{repo_slug}" issue-term="pathname" theme="github-light" crossorigin="anonymous" async></script></div>'
 
         top5_rebuild = sorted(articles_db, key=rank_key, reverse=True)[:5]
         art_rank_html = "".join([
@@ -629,7 +653,7 @@ def rebuild_existing_articles():
 </aside>'''
 
         h_head = f'<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>{esc_attr(title)} | {esc_attr(SITE_NAME)}</title>{SVG_FAVICON}<link rel="stylesheet" href="..{sl}style.css"></head>'
-        og_art = build_ogp_tags(title, f"{AREA_NAME}における実装ノウハウ・技術解説：{title}", f"articles/{fname}", True)
+        og_art = build_ogp_tags(title, f"{AREA_NAME}の転職ノウハウ・年収相場・エージェント解説：{title}", f"articles/{fname}", True)
         ld_art = build_json_ld(title, date_str, f"{SITE_URL}{sl}articles/{fname}")
         h_head = h_head[:-7] + og_art + ld_art + h_head[-7:]
 
@@ -648,12 +672,10 @@ def rebuild_existing_articles():
         body = body.replace('<ul>', '<ul style="margin-bottom:20px;line-height:1.85;letter-spacing:0.04em;">')
         body = body.replace('<ol>', '<ol style="margin-bottom:20px;line-height:1.85;letter-spacing:0.04em;">')
         body = body.replace('<blockquote>', '<blockquote style="margin:24px 0;padding:16px 20px;background:#f8fafc;border-left:4px solid #2563eb;border-radius:0 8px 8px 0;line-height:1.85;letter-spacing:0.04em;">')
-        body = body.replace('<pre>', '<pre style="margin:20px 0;padding:16px;background:#0f172a;border-radius:8px;overflow-x:auto;line-height:1.6;">')
-        body = body.replace('<code>', '<code style="background:#f1f5f9;padding:2px 6px;border-radius:4px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:0.9em;">')
 
         h_body += f'{body}{ad_block}{notice_html}'
         h_body = h_body.replace(notice_html, rel_art + notice_html, 1)
-        h_body += f'<div class="back-link" style="margin:24px 0;"><a href="{idx_lnk}" style="color:#2563eb;text-decoration:none;font-weight:bold;">← 技術ノウハウ・記事一覧へ戻る</a></div>'
+        h_body += f'<div class="back-link" style="margin:24px 0;"><a href="{idx_lnk}" style="color:#2563eb;text-decoration:none;font-weight:bold;">← 転職ノウハウ・記事一覧へ戻る</a></div>'
         h_body += giscus_html
         h_body += '</main>'
         h_body += art_sidebar_html
@@ -680,9 +702,9 @@ def main():
     global articles_db, seen_t, seen_u, owner_slug, repo_slug
 
     if not owner_slug:
-        owner_slug = SITE_URL.split("//")[-1].split(".")[0] if "github.io" in SITE_URL else "yuskenov-cmd"
+        owner_slug = SITE_URL.split("//")[-1].split(".")[0] if "github.io" in SITE_URL else "owner"
     if not repo_slug:
-        repo_slug = SITE_URL.split("github.io/")[-1].strip("/") if "github.io" in SITE_URL else "ai-agent-recipe"
+        repo_slug = SITE_URL.split("github.io/")[-1].strip("/") if "github.io" in SITE_URL else "fukuoka-career"
 
     # --------------------------------------------------
     # 1. 新規記事の生成（2本）
@@ -691,9 +713,9 @@ def main():
         items = []
         past = "\n".join(seen_t[:40]) if seen_t else "なし"
         prompt = (
-            f"{AREA_NAME}の最新動向・実装ノウハウ・自動化ワークフローに精通したテクニカルライターとして、"
-            f"エンジニア・自動化担当者が実際に検索して役立つ記事テーマを4個考案してください。\n"
-            f"【条件】架空の特定企業案件は作らず、汎用的な実装ノウハウ・技術解説にすること。\n"
+            f"{AREA_NAME}（天神・博多・北九州）の転職市場・年収相場・キャリア支援に精通した編集者として、"
+            f"福岡の求職者が実際に検索して役立つ記事テーマを4個考案してください。\n"
+            f"【条件】プログラミングや自動化ツール、架空の特定企業求人は作らず、リアルな転職ノウハウ・年収相場・おすすめ転職エージェント解説記事のテーマにすること。\n"
             f"1行1テーマのみ出力（番号不要・解説不要）。\n既存テーマ:\n{past}"
         )
         ideas = ask_gemini(prompt)
@@ -703,7 +725,7 @@ def main():
                 kw = " ".join([w for w in TAGS_LIST if w.lower() in t.lower()]) or AREA_NAME
                 items.append({
                     "name": t,
-                    "desc": f"{AREA_NAME}における実装ノウハウ・技術解説：{t}",
+                    "desc": f"{AREA_NAME}の転職ノウハウ・年収相場・エージェント解説：{t}",
                     "url": f"index.html?q={quote(kw)}",
                     "stars": 80
                 })
@@ -713,31 +735,31 @@ def main():
         return items[:2]
 
     for repo in get_topics():
-        p_txt = f"あなたは{AREA_NAME}の最新技術動向・実装ノウハウ・自動化ワークフロー構築に精通したシニアエンジニア兼テクニカルライターです。\n"
+        p_txt = f"あなたは{SITE_NAME}のシニアキャリアアドバイザー兼編集者です。福岡（天神・博多・北九州）の求職者向けのリアルな転職ノウハウ・年収相場・おすすめ転職エージェント解説記事を執筆してください。\n"
         p_txt += f"テーマ: {repo['name']}\n対象領域: {AREA_NAME}\n"
-        p_txt += "1行目に検索キーワード入り日本語タイトルのみ(<h2>不要)。2行目以降にHTMLタグ(<h2><h3><p><ul><li><blockquote><div><pre><code>)のみで本文出力(<html><body>```不要)。\n"
+        p_txt += "1行目に検索キーワード入り日本語タイトルのみ(<h2>不要)。2行目以降にHTMLタグ(<h2><h3><p><ul><li><blockquote><div>)のみで本文出力(<html><body>```不要)。\n"
         p_txt += "【厳守ルール】\n"
-        p_txt += f"1. {AREA_NAME}の最新技術動向・実務現場での実装パターン・ハマりどころを織り込んだ具体的で実践的な解説にすること。\n"
-        p_txt += "2. 架空の特定企業案件・求人票は絶対に作成しないこと（汎用的な技術解説・実装パターンにする）。\n"
-        p_txt += "3. 非エンジニアでも視覚的に理解できるよう、本文中の適切な箇所に以下のカスタムUIパーツを必ずHTML形式（インラインCSS）で自然に挿入してください：\n"
-        p_txt += "   (A) CSS図解ステップボックス（実装成功までの3ステップを番号付きカード＋矢印デザインで表現）\n"
-        p_txt += "   (B) 編集部アドバイス吹き出しUI（ロゴ画像付き）\n"
+        p_txt += "1. 福岡（天神・博多・北九州）の求人動向・年収相場・地場企業の特徴・選考対策など、求職者にとって具体的で実践的な解説にすること。\n"
+        p_txt += "2. プログラミングコードや自動化ツールの解説は一切含めないこと。\n"
+        p_txt += "3. 架空の特定企業案件・求人票は作成しないこと。\n"
+        p_txt += "4. 読者が視覚的に理解できるよう、本文中の適切な箇所に以下のカスタムUIパーツを必ずHTML形式（インラインCSS）で自然に挿入してください：\n"
+        p_txt += "   (A) CSS図解ステップボックス（転職成功までの3ステップを番号付きカード＋矢印デザインで表現）\n"
+        p_txt += "   (B) 編集部アドバイス吹き出しUI\n"
         p_txt += "   (C) メリット・デメリット比較表（白背景・薄グレー枠線）\n"
         p_txt += "   (D) 人物イラスト付き会話吹き出しUI（必ず1〜2回挿入）：\n"
-        p_txt += "       - 左側：悩むエンジニア（薄グレー吹き出し・SVGアイコン＝丸顔・困り眉）\n"
-        p_txt += "       - 右側：AI Agent Lab JPアドバイザー（スーツ・薄青枠吹き出し・SVGアイコン＝ネクタイ・自信の笑顔）\n"
-        p_txt += "       会話例：「エンジニア：n8nで複数APIを連携させるときのエラーハンドリングが難しい」「アドバイザー：Try-CatchノードとError Triggerを組み合わせると、失敗したワークフロー単位でリトライ・通知が可能です」\n"
-        p_txt += "   (E) 横棒グラフ風ビジュアルバー比較チャート（必ず1箇所挿入・実装工数・保守性・拡張性・コスト等をCSS幅バー＋数値で視覚化）\n"
-        p_txt += "4. 見出しや表のタイトルに `(A)` `(B)` `(C)` `(D)` `(E)` などの記号を絶対に含めないこと。\n"
-        p_txt += "5. **Mermaid.js フローチャート図解を必ず1箇所以上挿入すること**（```mermaid コードブロック形式・darkテーマ対応）。\n"
-        p_txt += "6. 参照元URL・タイトルを正確に記載した <blockquote> 形式の出典欄を文末付近に配置すること。\n"
+        p_txt += "       - 左側：悩む求職者（薄グレー吹き出し・SVGアイコン＝丸顔・困り眉）\n"
+        p_txt += f"       - 右側：{SITE_NAME}アドバイザー（スーツ・薄青枠吹き出し・SVGアイコン＝ネクタイ・自信の笑顔）\n"
+        p_txt += "       会話例：「求職者：福岡で年収を上げながら転職するコツが分かりません」「アドバイザー：天神・博多の成長企業や非公開求人を扱う転職エージェントを複数併用し、自分の市場価値を客観的に把握するのが近道です」\n"
+        p_txt += "   (E) 横棒グラフ風ビジュアルバー比較チャート（必ず1箇所挿入・年収水準や求人倍率、選考通過率等をCSS幅バー＋数値で視覚化）\n"
+        p_txt += "5. 見出しや表のタイトルに `(A)` `(B)` `(C)` `(D)` `(E)` などの記号を絶対に含めないこと。\n"
+        p_txt += "6. 「監修・執筆：」のブロックはテンプレート側で自動挿入されるため、本文中には書かないこと。\n"
         p_txt += "構成:\n"
-        p_txt += f"<h2>① {AREA_NAME}における最新動向と課題</h2>\n"
-        p_txt += "<h2>② 実装の重要ポイント・アーキテクチャ選定</h2>\n"
-        p_txt += "<h2>③ 実践的なワークフロー構築手順・コード例</h2>\n"
-        p_txt += "<h2>④ 運用・保守・スケーリングのコツ</h2>\n"
+        p_txt += "<h2>① 福岡（天神・博多・北九州）の最新転職市場と課題</h2>\n"
+        p_txt += "<h2>② 年収相場とキャリアアップのポイント</h2>\n"
+        p_txt += "<h2>③ 失敗しない転職エージェントの選び方・活用手順</h2>\n"
+        p_txt += "<h2>④ 書類選考・面接を突破するコツ</h2>\n"
         p_txt += "<h2>⑤ まとめと次のアクション</h2>\n"
-        p_txt += f"最後に <h2>📚 参考情報・公式ドキュメント</h2> を作り、実務者への実践的なアドバイスを<blockquote>でまとめてください。"
+        p_txt += "最後に <h2>📚 参考情報・求職者へのアドバイス</h2> を作り、実務者視点のアドバイスを<blockquote>でまとめてください。"
 
         raw = ask_gemini(p_txt)
 
@@ -757,19 +779,19 @@ def main():
     <img src="{esc_attr(photo_url)}" alt="{esc_attr(title)}" loading="lazy"
          style="width:100%;max-width:800px;height:auto;max-height:340px;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,0.08);background:#f8fafc;object-fit:cover;aspect-ratio:16/9;">
     <figcaption style="margin-top:8px;font-size:0.82rem;color:#64748b;text-align:center;">
-      画像出典: <a href="[https://commons.wikimedia.org/](https://commons.wikimedia.org/)" target="_blank" rel="noopener noreferrer" style="color:#2563eb;text-decoration:underline;">Wikimedia Commons</a>（{esc_attr(search_kw)}）
+      画像出典: <a href="https://commons.wikimedia.org/" target="_blank" rel="noopener noreferrer" style="color:#2563eb;text-decoration:underline;">Wikimedia Commons</a>（{esc_attr(search_kw)}）
     </figcaption>
   </figure>
 </div>'''
         else:
             photo_html = f'''<div style="margin:20px 0 28px 0;text-align:center;">
-  <svg xmlns="[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)" viewBox="0 0 800 450" width="100%" height="auto" style="border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,0.08);background:#f8fafc;">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="100%" height="auto" style="border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,0.08);background:#f8fafc;">
     <rect width="800" height="450" fill="#e2e8f0"/>
-    <text x="400" y="210" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="18" font-weight="500" text-anchor="middle">AI Agent Lab JP</text>
-    <text x="400" y="240" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="14" text-anchor="middle">ビジネスワークスペース イメージ</text>
+    <text x="400" y="210" fill="#475569" font-family="system-ui, sans-serif" font-size="22" font-weight="600" text-anchor="middle">{esc_attr(SITE_NAME)}</text>
+    <text x="400" y="245" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="14" text-anchor="middle">ビジネス・オフィス イメージ</text>
   </svg>
   <figcaption style="margin-top:8px;font-size:0.82rem;color:#64748b;text-align:center;">
-    画像出典: <a href="[https://commons.wikimedia.org/](https://commons.wikimedia.org/)" target="_blank" rel="noopener noreferrer" style="color:#2563eb;text-decoration:underline;">Wikimedia Commons</a>（プレースホルダー）
+    画像出典: <a href="https://commons.wikimedia.org/" target="_blank" rel="noopener noreferrer" style="color:#2563eb;text-decoration:underline;">Wikimedia Commons</a>（プレースホルダー）
   </figcaption>
 </div>'''
 
@@ -780,7 +802,7 @@ def main():
 
         fname = f"articles/{today}-{len(articles_db)+1}.html"
         ad_block = get_agent_ranking_html(is_article_page=True)
-        notice_html = f'<div style="background:#ffffff;border-left:4px solid #d97706;border:1px solid #e2e8f0;padding:12px 16px;margin:20px 0;font-size:0.84rem;color:#475569;line-height:1.6;box-shadow:0 1px 2px rgba(0,0,0,0.03);"><strong>※ 免責・注意事項：</strong>本記事は{AREA_NAME}の公開技術情報・公式ドキュメント・実務検証結果をもとに構成した情報です。各ツール・サービスの仕様やAPIはバージョンにより変動するため、最新情報は必ず各公式ドキュメントをご確認ください。</div>'
+        notice_html = f'<div style="background:#ffffff;border-left:4px solid #d97706;border:1px solid #e2e8f0;padding:12px 16px;margin:20px 0;font-size:0.84rem;color:#475569;line-height:1.6;box-shadow:0 1px 2px rgba(0,0,0,0.03);"><strong>※ 免責・注意事項：</strong>本記事は{AREA_NAME}の公開統計・求人動向をもとに構成した参考情報です。各転職エージェントの求人状況やサポート内容は時期により変動するため、最新情報は必ず各公式サイトをご確認ください。</div>'
 
         sl = "/"
         h_head = f'<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>{esc_attr(title)} | {esc_attr(SITE_NAME)}</title>{SVG_FAVICON}<link rel="stylesheet" href="..{sl}style.css"></head>'
@@ -804,17 +826,15 @@ def main():
         body = body.replace('<ul>', '<ul style="margin-bottom:20px;line-height:1.85;letter-spacing:0.04em;">')
         body = body.replace('<ol>', '<ol style="margin-bottom:20px;line-height:1.85;letter-spacing:0.04em;">')
         body = body.replace('<blockquote>', '<blockquote style="margin:24px 0;padding:16px 20px;background:#f8fafc;border-left:4px solid #2563eb;border-radius:0 8px 8px 0;line-height:1.85;letter-spacing:0.04em;">')
-        body = body.replace('<pre>', '<pre style="margin:20px 0;padding:16px;background:#0f172a;border-radius:8px;overflow-x:auto;line-height:1.6;">')
-        body = body.replace('<code>', '<code style="background:#f1f5f9;padding:2px 6px;border-radius:4px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:0.9em;">')
 
         h_body += f'{body}{ad_block}{notice_html}'
 
         rel_art = get_related_html(title, fname, articles_db, ".." + sl)
         h_body = h_body.replace(notice_html, rel_art + notice_html, 1)
 
-        h_body += f'<div class="back-link" style="margin:24px 0;"><a href="{idx_lnk}" style="color:#2563eb;text-decoration:none;font-weight:bold;">← 技術ノウハウ・記事一覧へ戻る</a></div>'
+        h_body += f'<div class="back-link" style="margin:24px 0;"><a href="{idx_lnk}" style="color:#2563eb;text-decoration:none;font-weight:bold;">← 転職ノウハウ・記事一覧へ戻る</a></div>'
 
-        giscus_html = f'<div style="margin-top:32px;padding-top:20px;border-top:1px solid #e2e8f0;"><h3 style="font-size:1.1rem;margin-bottom:14px;color:#1e3a8a;">💬 技術相談・質問コメント</h3><script src="[https://utteranc.es](https://utteranc.es){sl}client.js" repo="{owner_slug}{sl}{repo_slug}" issue-term="pathname" theme="github-light" crossorigin="anonymous" async></script></div>'
+        giscus_html = f'<div style="margin-top:32px;padding-top:20px;border-top:1px solid #e2e8f0;"><h3 style="font-size:1.1rem;margin-bottom:14px;color:#1e3a8a;">💬 キャリア相談・質問コメント</h3><script src="https://utteranc.es{sl}client.js" repo="{owner_slug}{sl}{repo_slug}" issue-term="pathname" theme="github-light" crossorigin="anonymous" async></script></div>'
         h_body += giscus_html
 
         h_body += '</main>'
@@ -931,14 +951,14 @@ def main():
 
     no_res_html = (
         f'<div id="nores" style="display:none;background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;padding:20px;margin-bottom:20px;box-shadow:0 1px 3px rgba(0,0,0,0.05);">'
-        f'<p style="margin:0 0 10px;color:#1e293b;font-weight:bold;">🔍 「<span id="qword" style="color:#2563eb;"></span>」に完全一致するノウハウは見つかりませんでした。</p>'
+        f'<p style="margin:0 0 10px;color:#1e293b;font-weight:bold;">🔍 「<span id="qword" style="color:#2563eb;"></span>」に完全一致する記事は見つかりませんでした。</p>'
         f'<button type="button" id="clrBtn" style="background:#f8fafc;color:#2563eb;border:1px solid #cbd5e1;padding:6px 12px;border-radius:6px;cursor:pointer;font-size:0.85rem;margin-bottom:16px;font-weight:bold;">✕ 検索をクリアして全記事を表示</button>'
         f'<div id="nearBox" style="display:none;border-top:1px solid #e2e8f0;padding-top:16px;margin-bottom:16px;">'
         f'<h3 style="margin:0 0 12px;font-size:1rem;color:#1e3a8a;">💡 もしかしてこちらの記事？（関連・近い記事）</h3>'
         f'<div id="nearList"></div>'
         f'</div>'
         f'<div id="popBox" style="border-top:1px solid #e2e8f0;padding-top:16px;">'
-        f'<h3 style="margin:0 0 12px;font-size:1rem;color:#1e3a8a;">🏆 代わりに人気の高い注目ノウハウ TOP3</h3>'
+        f'<h3 style="margin:0 0 12px;font-size:1rem;color:#1e3a8a;">🏆 代わりに人気の高い注目記事 TOP3</h3>'
         f'<div>{fallback_cards}</div>'
         f'</div>'
         f'</div>'
@@ -989,7 +1009,7 @@ def main():
     idx_h = (
         f'<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8">'
         f'<meta name="viewport" content="width=device-width, initial-scale=1.0">'
-        f'<title>{esc_attr(SITE_NAME)} | {esc_attr(AREA_NAME)}の技術ノウハウ＆自動化ワークフロー解説</title>{idx_og}'
+        f'<title>{esc_attr(SITE_NAME)} | {esc_attr(SITE_DESC)}</title>{idx_og}'
         f'{SVG_FAVICON}<link rel="stylesheet" href="style.css"></head>'
     )
 
@@ -1000,8 +1020,8 @@ def main():
     # --------------------------------------------------
     privacy_title = "プライバシーポリシー・運営者情報"
     privacy_og = build_ogp_tags(privacy_title, SITE_DESC, "privacy.html", False)
-    github_profile_url = f"[https://github.com/](https://github.com/){owner_slug}"
-    privacy_html = f'''<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>{esc_attr(privacy_title)} | {esc_attr(SITE_NAME)}</title>{privacy_og}{SVG_FAVICON}<link rel="stylesheet" href="style.css"></head><body><header><div class="container"><a href="index.html" class="logo">{esc_attr(SITE_LOGO)}</a><p style="margin:6px 0 0;font-size:0.9rem;color:#cbd5e1;">{esc_attr(SITE_DESC)}</p></div></header><main class="container" style="margin-top:24px;line-height:1.85;letter-spacing:0.04em;"><div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;padding:24px;box-shadow:0 1px 3px rgba(0,0,0,0.05);"><h1 style="color:#1e3a8a;margin:0 0 16px;font-size:1.6rem;">{esc_attr(privacy_title)}</h1><p style="color:#475569;margin:0 0 24px;line-height:1.7;">本サイト「{esc_attr(SITE_NAME)}」における運営者情報、個人情報の取り扱い、広告配信、免責事項および著作権について定めます。</p><section style="margin-bottom:24px;"><h2 style="color:#1e3a8a;font-size:1.2rem;border-bottom:2px solid #e2e8f0;padding-bottom:6px;margin:0 0 12px;">1. 運営者情報</h2><table style="width:100%;border-collapse:collapse;font-size:0.92rem;"><tr><th style="width:180px;text-align:left;background:#f8fafc;border:1px solid #cbd5e1;padding:10px;color:#1e293b;">サイト名</th><td style="border:1px solid #cbd5e1;padding:10px;color:#334155;">{esc_attr(SITE_NAME)}</td></tr><tr><th style="text-align:left;background:#f8fafc;border:1px solid #cbd5e1;padding:10px;color:#1e293b;">サイトURL</th><td style="border:1px solid #cbd5e1;padding:10px;color:#334155;"><a href="{esc_attr(SITE_URL)}/" style="color:#2563eb;text-decoration:none;">{esc_attr(SITE_URL)}/</a></td></tr><tr><th style="text-align:left;background:#f8fafc;border:1px solid #cbd5e1;padding:10px;color:#1e293b;">運営者</th><td style="border:1px solid #cbd5e1;padding:10px;color:#334155;">{esc_attr(ADMIN_NAME)}</td></tr><tr><th style="text-align:left;background:#f8fafc;border:1px solid #cbd5e1;padding:10px;color:#1e293b;">サイト内容</th><td style="border:1px solid #cbd5e1;padding:10px;color:#334155;">{esc_attr(SITE_DESC)}</td></tr><tr><th style="text-align:left;background:#f8fafc;border:1px solid #cbd5e1;padding:10px;color:#1e293b;">お問い合わせ</th><td style="border:1px solid #cbd5e1;padding:10px;color:#334155;">ご連絡は <a href="{esc_attr(github_profile_url)}" target="_blank" rel="noopener noreferrer" style="color:#2563eb;text-decoration:none;">GitHubプロフィール（@{esc_attr(owner_slug)}）</a> または各記事下部のコメントフォームよりお願いいたします。</td></tr></table></section><section style="margin-bottom:24px;"><h2 style="color:#1e3a8a;font-size:1.2rem;border-bottom:2px solid #e2e8f0;padding-bottom:6px;margin:0 0 12px;">2. 広告の配信・アフィリエイトプログラムについて</h2><p style="color:#334155;line-height:1.75;margin:0 0 10px;">当サイトは、もしもアフィリエイト等の第三者配信アフィリエイトプログラムを利用しています。これらの広告配信事業者は、ユーザーの興味に応じた商品やサービスを表示するため、Cookie（クッキー）を使用することがあります。</p><p style="color:#334155;line-height:1.75;margin:0;">Cookieを無効にする設定や、アフィリエイトプログラムに関する詳細は各ASPおよびブラウザの設定をご確認ください。なお、Cookieによって個人を特定する情報は収集されません。</p></section><section style="margin-bottom:24px;"><h2 style="color:#1e3a8a;font-size:1.2rem;border-bottom:2px solid #e2e8f0;padding-bottom:6px;margin:0 0 12px;">3. 免責事項</h2><p style="color:#334155;line-height:1.75;margin:0 0 10px;">当サイトに掲載する記事・比較情報・用語解説は、公開時点の情報をもとに作成していますが、正確性や完全性を保証するものではありません。特に各ツール・サービスの仕様やAPI、料金プラン等は随時変動するため、お申し込みやご利用の際は必ず各公式サイトにて最新情報をご確認ください。</p><p style="color:#334155;line-height:1.75;margin:0;">当サイトの利用や外部リンク先での取引・契約等によって生じたいかなる損害についても、運営者は一切の責任を負いかねます。</p></section><section style="margin-bottom:8px;"><h2 style="color:#1e3a8a;font-size:1.2rem;border-bottom:2px solid #e2e8f0;padding-bottom:6px;margin:0 0 12px;">4. 著作権・リンクについて</h2><p style="color:#334155;line-height:1.75;margin:0 0 10px;">当サイトに掲載されている文章、SVGバナー、構成その他のコンテンツの著作権は、{esc_attr(SITE_NAME)}（運営：{esc_attr(ADMIN_NAME)}）または正当な権利を有する第三者に帰属します。法的に認められる引用の範囲を超えて無断転載・複製・再配布することを禁じます。</p><p style="color:#334155;line-height:1.75;margin:0;">当サイトへのリンクは原則として自由ですが、公序良俗に反するサイトやインラインフレーム等による表示はお控えください。</p></section><div style="margin-top:24px;"><a href="index.html" style="color:#2563eb;text-decoration:none;font-weight:bold;">← トップページへ戻る</a></div></div></main><footer><div class="container">© 2026 {esc_attr(SITE_NAME)} | <a href="privacy.html" style="color:#94a3b8;">プライバシーポリシー・運営者情報</a></div></footer></body></html>'''
+    github_profile_url = f"https://github.com/{owner_slug}"
+    privacy_html = f'''<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>{esc_attr(privacy_title)} | {esc_attr(SITE_NAME)}</title>{privacy_og}{SVG_FAVICON}<link rel="stylesheet" href="style.css"></head><body><header><div class="container"><a href="index.html" class="logo">{esc_attr(SITE_LOGO)}</a><p style="margin:6px 0 0;font-size:0.9rem;color:#cbd5e1;">{esc_attr(SITE_DESC)}</p></div></header><main class="container" style="margin-top:24px;line-height:1.85;letter-spacing:0.04em;"><div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;padding:24px;box-shadow:0 1px 3px rgba(0,0,0,0.05);"><h1 style="color:#1e3a8a;margin:0 0 16px;font-size:1.6rem;">{esc_attr(privacy_title)}</h1><p style="color:#475569;margin:0 0 24px;line-height:1.7;">本サイト「{esc_attr(SITE_NAME)}」における運営者情報、個人情報の取り扱い、広告配信、免責事項および著作権について定めます。</p><section style="margin-bottom:24px;"><h2 style="color:#1e3a8a;font-size:1.2rem;border-bottom:2px solid #e2e8f0;padding-bottom:6px;margin:0 0 12px;">1. 運営者情報</h2><table style="width:100%;border-collapse:collapse;font-size:0.92rem;"><tr><th style="width:180px;text-align:left;background:#f8fafc;border:1px solid #cbd5e1;padding:10px;color:#1e293b;">サイト名</th><td style="border:1px solid #cbd5e1;padding:10px;color:#334155;">{esc_attr(SITE_NAME)}</td></tr><tr><th style="text-align:left;background:#f8fafc;border:1px solid #cbd5e1;padding:10px;color:#1e293b;">サイトURL</th><td style="border:1px solid #cbd5e1;padding:10px;color:#334155;"><a href="{esc_attr(SITE_URL)}/" style="color:#2563eb;text-decoration:none;">{esc_attr(SITE_URL)}/</a></td></tr><tr><th style="text-align:left;background:#f8fafc;border:1px solid #cbd5e1;padding:10px;color:#1e293b;">運営者</th><td style="border:1px solid #cbd5e1;padding:10px;color:#334155;">{esc_attr(ADMIN_NAME)}</td></tr><tr><th style="text-align:left;background:#f8fafc;border:1px solid #cbd5e1;padding:10px;color:#1e293b;">サイト内容</th><td style="border:1px solid #cbd5e1;padding:10px;color:#334155;">{esc_attr(SITE_DESC)}</td></tr><tr><th style="text-align:left;background:#f8fafc;border:1px solid #cbd5e1;padding:10px;color:#1e293b;">お問い合わせ</th><td style="border:1px solid #cbd5e1;padding:10px;color:#334155;">ご連絡は <a href="{esc_attr(github_profile_url)}" target="_blank" rel="noopener noreferrer" style="color:#2563eb;text-decoration:none;">GitHubプロフィール（@{esc_attr(owner_slug)}）</a> または各記事下部のコメントフォームよりお願いいたします。</td></tr></table></section><section style="margin-bottom:24px;"><h2 style="color:#1e3a8a;font-size:1.2rem;border-bottom:2px solid #e2e8f0;padding-bottom:6px;margin:0 0 12px;">2. 広告の配信・アフィリエイトプログラムについて</h2><p style="color:#334155;line-height:1.75;margin:0 0 10px;">当サイトは、もしもアフィリエイト等の第三者配信アフィリエイトプログラムを利用しています。これらの広告配信事業者は、ユーザーの興味に応じた商品やサービスを表示するため、Cookie（クッキー）を使用することがあります。</p><p style="color:#334155;line-height:1.75;margin:0;">Cookieを無効にする設定や、アフィリエイトプログラムに関する詳細は各ASPおよびブラウザの設定をご確認ください。なお、Cookieによって個人を特定する情報は収集されません。</p></section><section style="margin-bottom:24px;"><h2 style="color:#1e3a8a;font-size:1.2rem;border-bottom:2px solid #e2e8f0;padding-bottom:6px;margin:0 0 12px;">3. 免責事項</h2><p style="color:#334155;line-height:1.75;margin:0 0 10px;">当サイトに掲載する記事・比較情報・用語解説は、公開時点の情報をもとに作成していますが、正確性や完全性を保証するものではありません。特に各転職エージェントの求人情報やサポート内容等は随時変動するため、お申し込みやご利用の際は必ず各公式サイトにて最新情報をご確認ください。</p><p style="color:#334155;line-height:1.75;margin:0;">当サイトの利用や外部リンク先での取引・契約等によって生じたいかなる損害についても、運営者は一切の責任を負いかねます。</p></section><section style="margin-bottom:8px;"><h2 style="color:#1e3a8a;font-size:1.2rem;border-bottom:2px solid #e2e8f0;padding-bottom:6px;margin:0 0 12px;">4. 著作権・リンクについて</h2><p style="color:#334155;line-height:1.75;margin:0 0 10px;">当サイトに掲載されている文章、SVGバナー、構成その他のコンテンツの著作権は、{esc_attr(SITE_NAME)}（運営：{esc_attr(ADMIN_NAME)}）または正当な権利を有する第三者に帰属します。法的に認められる引用の範囲を超えて無断転載・複製・再配布することを禁じます。</p><p style="color:#334155;line-height:1.75;margin:0;">当サイトへのリンクは原則として自由ですが、公序良俗に反するサイトやインラインフレーム等による表示はお控えください。</p></section><div style="margin-top:24px;"><a href="index.html" style="color:#2563eb;text-decoration:none;font-weight:bold;">← トップページへ戻る</a></div></div></main><footer><div class="container">© 2026 {esc_attr(SITE_NAME)} | <a href="privacy.html" style="color:#94a3b8;">プライバシーポリシー・運営者情報</a></div></footer></body></html>'''
     open("docs/privacy.html", "w", encoding="utf-8").write(privacy_html)
 
     # --------------------------------------------------
@@ -1013,7 +1033,7 @@ def main():
         f"<url><loc>{SITE_URL}/{DICT_1['html_file']}</loc></url>",
         f"<url><loc>{SITE_URL}/{DICT_2['html_file']}</loc></url>",
     ] + [f"<url><loc>{SITE_URL}/{a['path']}</loc></url>" for a in articles_db]
-    sm_u = "[http://www.sitemaps.org/schemas/sitemap/0.9](http://www.sitemaps.org/schemas/sitemap/0.9)"
+    sm_u = "http://www.sitemaps.org/schemas/sitemap/0.9"
     open("docs/sitemap.xml", "w", encoding="utf-8").write(f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="{sm_u}">' + "".join(urls) + "</urlset>")
 
     # --------------------------------------------------
