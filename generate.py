@@ -59,6 +59,7 @@ def is_valid_content(text):
 
 def esc_attr(s):
     return str(s).replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;").replace(">", "&gt;")
+
 # -------------------------------------------------------------
 # 機能1: Wikimedia Commons API から著作権フリー高画質写真を自動取得（標準ライブラリのみ）
 # -------------------------------------------------------------
@@ -69,7 +70,6 @@ def fetch_auto_image(keyword: str) -> str | None:
     """
     import urllib.request, urllib.parse, json, ssl
 
-    # User-Agent 必須（Wikimedia ポリシー準拠）
     ua = "FukuokaCareerNavi/1.0 (https://github.com/yuskenov-cmd/fukuoka-tenshoku-guide; contact: yuskenov-cmd@github)"
     api_url = (
         "https://commons.wikimedia.org/w/api.php?"
@@ -78,7 +78,6 @@ def fetch_auto_image(keyword: str) -> str | None:
     )
     req = urllib.request.Request(api_url, headers={"User-Agent": ua})
     try:
-        # SSL 証明書検証を緩和（GitHub Actions 環境対策）
         ctx = ssl.create_default_context()
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
@@ -91,8 +90,7 @@ def fetch_auto_image(keyword: str) -> str | None:
     if not pages:
         return None
 
-    # 最初の画像のファイル名から画像情報 API で実 URL を取得
-    first_title = pages[0]["title"]  # 例: "File:Office_workers.jpg"
+    first_title = pages[0]["title"]
     img_api = (
         "https://commons.wikimedia.org/w/api.php?"
         f"action=query&titles={urllib.parse.quote(first_title)}"
@@ -135,98 +133,47 @@ def get_search_keyword(title: str) -> str:
         return "modern office japan city"
 
 
-def generate_fallback_business_svg() -> str:
-    """
-    Wikimedia API 失敗時に代替表示するプロ品質のインラインSVGビジネスイラスト。
-    フラットデザインの人物＋オフィス図解（横長 800x400）。
-    """
-    return '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400" width="100%" height="auto" style="border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,0.08);background:#f8fafc;">
-  <defs>
-    <linearGradient id="skyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#e0e7ff"/><stop offset="100%" stop-color="#ffffff"/>
-    </linearGradient>
-    <filter id="softShadow" x="-20%" y="-20%" width="140%" height="140%">
-      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000" flood-opacity="0.08"/>
-    </filter>
-  </defs>
-  <rect width="800" height="400" fill="url(#skyGrad)"/>
-  <!-- オフィスビル窓 -->
-  <g fill="#cbd5e1" opacity="0.6">
-    <rect x="60" y="40" width="80" height="100" rx="4"/>
-    <rect x="160" y="40" width="80" height="100" rx="4"/>
-    <rect x="260" y="40" width="80" height="100" rx="4"/>
-    <rect x="60" y="160" width="80" height="100" rx="4"/>
-    <rect x="160" y="160" width="80" height="100" rx="4"/>
-    <rect x="260" y="160" width="80" height="100" rx="4"/>
-  </g>
-  <!-- デスク -->
-  <rect x="420" y="220" width="340" height="40" rx="4" fill="#78716c" filter="url(#softShadow)"/>
-  <rect x="420" y="260" width="340" height="10" fill="#57534e"/>
-  <!-- モニター -->
-  <rect x="460" y="120" width="260" height="110" rx="4" fill="#1e293b" filter="url(#softShadow)"/>
-  <rect x="470" y="130" width="240" height="90" rx="2" fill="#0f172a"/>
-  <rect x="480" y="140" width="220" height="70" rx="2" fill="#334155"/>
-  <text x="590" y="185" fill="#22d3ee" font-family="sans-serif" font-size="18" font-weight="bold" text-anchor="middle">Data &amp; Career</text>
-  <!-- 人物A（求職者・左） -->
-  <circle cx="200" cy="320" r="55" fill="#fde68a" filter="url(#softShadow)"/>
-  <ellipse cx="200" cy="360" rx="50" ry="35" fill="#fcd34d"/>
-  <circle cx="185" cy="310" r="6" fill="#374151"/>
-  <circle cx="215" cy="310" r="6" fill="#374151"/>
-  <path d="M180 335 Q200 345 220 335" stroke="#374151" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-  <!-- 人物B（アドバイザー・右） -->
-  <circle cx="580" cy="310" r="50" fill="#86efac" filter="url(#softShadow)"/>
-  <ellipse cx="580" cy="350" rx="45" ry="30" fill="#4ade80"/>
-  <circle cx="565" cy="300" r="5" fill="#166534"/>
-  <circle cx="595" cy="300" r="5" fill="#166534"/>
-  <path d="M555 325 Q580 335 605 325" stroke="#166534" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-  <!-- 吹き出し風アクセント -->
-  <path d="M160 280 Q140 260 150 230 Q170 220 190 240 Q200 255 185 275 Z" fill="#fff" opacity="0.9" filter="url(#softShadow)"/>
-  <text x="175" y="255" fill="#1e3a8a" font-family="sans-serif" font-size="11" font-weight="bold" text-anchor="middle">転職相談</text>
-  <path d="M540 270 Q520 250 530 220 Q550 210 570 230 Q580 245 565 265 Z" fill="#fff" opacity="0.9" filter="url(#softShadow)"/>
-  <text x="555" y="225" fill="#166534" font-family="sans-serif" font-size="11" font-weight="bold" text-anchor="middle">プロの助言</text>
-</svg>'''
-
-
 # -------------------------------------------------------------
-# 機能2: 人物イラスト付き会話吹き出しUIの自動生成（インラインSVGアイコン込み）
+# 機能2: 人物イラスト付き会話吹き出しUIの自動生成（インラインSVGアイコン込み・役割ラベル付き）
 # -------------------------------------------------------------
 def generate_speech_bubble_dialogue() -> str:
     """
     求職者（左・薄グレー吹き出し）と 福岡キャリア編集部アドバイザー（右・薄青枠吹き出し）の
-    対話ブロックをHTML文字列で返す。記事本文中に1〜2箇所挿入される想定。
-    アイコンはCSS＋インラインSVGで描画（外部画像不要）。
+    対話ブロックをHTML文字列で返す。アイコン下に役割ラベルを表示。
     """
-    # 求職者アイコン（20代・悩む表情・SVG）
     seeker_icon = '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="48" height="48" style="flex-shrink:0;border-radius:50%;background:#f1f5f9;border:2px solid #cbd5e1;">
   <circle cx="32" cy="28" r="18" fill="#fde68a"/>
   <circle cx="25" cy="24" r="3" fill="#374151"/><circle cx="39" cy="24" r="3" fill="#374151"/>
   <path d="M22 38 Q32 46 42 38" stroke="#374151" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-  <path d="M26 32 Q32 30 38 32" stroke="#374151" stroke-width="1.5" fill="none" stroke-linecap="round" opacity="0.5"/>  <!-- 眉：悩み -->
+  <path d="M26 32 Q32 30 38 32" stroke="#374151" stroke-width="1.5" fill="none" stroke-linecap="round" opacity="0.5"/>
 </svg>'''
 
-    # アドバイザーアイコン（スーツ・自信・SVG）
     advisor_icon = '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="48" height="48" style="flex-shrink:0;border-radius:50%;background:#dcfce7;border:2px solid #16a34a;">
   <circle cx="32" cy="26" r="16" fill="#86efac"/>
-  <path d="M16 52 Q32 38 48 52 Z" fill="#1e3a8a"/>  <!-- スーツ襟 -->
+  <path d="M16 52 Q32 38 48 52 Z" fill="#1e3a8a"/>
   <circle cx="26" cy="22" r="2.5" fill="#166534"/><circle cx="38" cy="22" r="2.5" fill="#166534"/>
   <path d="M24 34 Q32 38 40 34" stroke="#166534" stroke-width="2.5" fill="none" stroke-linecap="round"/>
 </svg>'''
 
-    # 会話内容は Gemini が動的に差し替えるため、プレースホルダ付きテンプレートを返す
-    # 実際の記事生成では Gemini プロンプト側で中身を書き換えて出力させる
+    label_style = 'style="font-size:0.72rem;font-weight:bold;color:#475569;text-align:center;margin-top:4px;display:block;"'
+
     return f'''<div class="dialogue-block" style="margin:28px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
-  <!-- 求職者の悩み（左アイコン＋薄グレー吹き出し） -->
   <div style="display:flex;gap:12px;align-items:flex-start;margin-bottom:18px;">
-    <div style="width:48px;height:48px;display:flex;align-items:center;justify-content:center;">{seeker_icon}</div>
+    <div style="width:48px;display:flex;flex-direction:column;align-items:center;">
+      <div style="width:48px;height:48px;display:flex;align-items:center;justify-content:center;">{seeker_icon}</div>
+      <span {label_style}>求職者</span>
+    </div>
     <div style="flex:1;background:#f8fafc;border:1px solid #e2e8f0;border-radius:16px;padding:14px 16px;position:relative;box-shadow:0 2px 8px rgba(0,0,0,0.04);">
       <div style="position:absolute;left:-10px;top:18px;width:0;height:0;border:10px solid transparent;border-right-color:#f8fafc;border-left:0;"></div>
       <strong style="color:#475569;font-size:0.85rem;display:block;margin-bottom:4px;">🧑 求職者（20代・転職活動中）</strong>
       <p style="margin:0;color:#1e293b;font-size:0.9rem;line-height:1.7;">【ここに悩み・疑問文をGeminiが記述】</p>
     </div>
   </div>
-  <!-- アドバイザーの回答（右アイコン＋薄青枠吹き出し） -->
   <div style="display:flex;gap:12px;align-items:flex-start;flex-direction:row-reverse;">
-    <div style="width:48px;height:48px;display:flex;align-items:center;justify-content:center;">{advisor_icon}</div>
+    <div style="width:48px;display:flex;flex-direction:column;align-items:center;">
+      <div style="width:48px;height:48px;display:flex;align-items:center;justify-content:center;">{advisor_icon}</div>
+      <span {label_style}>編集部アドバイザー</span>
+    </div>
     <div style="flex:1;background:#f0f9ff;border:1px solid #bae6fd;border-left:4px solid #1e3a8a;border-radius:16px;padding:14px 16px;position:relative;box-shadow:0 2px 8px rgba(30,58,138,0.06);">
       <div style="position:absolute;right:-10px;top:18px;width:0;height:0;border:10px solid transparent;border-left-color:#f0f9ff;border-right:0;"></div>
       <strong style="color:#1e3a8a;font-size:0.85rem;display:block;margin-bottom:4px;">👨‍💼 福岡キャリア編集部アドバイザー</strong>
@@ -237,11 +184,6 @@ def generate_speech_bubble_dialogue() -> str:
 
 
 def generate_comparison_bar_chart(title: str, items: list[tuple[str, int, str]]) -> str:
-    """
-    横棒グラフ風ビジュアルバー（CSS幅バー＋数値）を生成。
-    items = [(ラベル, パーセント値0-100, 補足テキスト), ...]
-    例: [("年収アップ率", 78, "平均+120万円"), ("サポート充実度", 92, "専任担当付き"), ("内定スピード", 65, "最短2週間")]
-    """
     bars = ""
     for label, pct, note in items:
         pct = max(0, min(100, int(pct)))
@@ -261,8 +203,9 @@ def generate_comparison_bar_chart(title: str, items: list[tuple[str, int, str]])
   <h3 style="margin:0 0 16px;font-size:1.05rem;color:#1e3a8a;border-bottom:2px solid #e2e8f0;padding-bottom:10px;">📊 {esc_attr(title)}</h3>
   {bars}
 </div>'''
+
 # -------------------------------------------------------------
-# 機能1: パターン別アイキャッチ画像の自動生成（インラインSVG＋グラデーションバナー）
+# アイキャッチ画像生成（サムネイル用・記事詳細用バナーは廃止）
 # -------------------------------------------------------------
 def get_category_pattern(title):
     t_low = title.lower()
@@ -284,7 +227,6 @@ def generate_eyecatch_svg(title, is_thumbnail=False):
     font_size = 28 if not is_thumbnail else 15
     sub_size = 14 if not is_thumbnail else 10
     
-    # SVGインライン生成（外部画像ファイル不要・高速表示）
     svg_code = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="100%" height="100%" style="border-radius:8px;overflow:hidden;box-shadow:0 2px 4px rgba(0,0,0,0.1);">
   <defs>
     <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -513,12 +455,6 @@ owner_slug = SITE_URL.split(".github.io")[0].split("://")[-1] if "github.io" in 
 giscus_html = f'<div style="margin-top:32px;padding-top:20px;border-top:1px solid #e2e8f0;"><h3 style="font-size:1.1rem;margin-bottom:14px;color:#1e3a8a;">💬 質問・キャリア相談コメント</h3><script src="https://utteranc.es{chr(47)}client.js" repo="{owner_slug}{chr(47)}{repo_slug}" issue-term="pathname" theme="github-light" crossorigin="anonymous" async></script></div>'
 
 for repo in get_topics():
-    # -------------------------------------------------------------
-    # 機能2: プロンプト強化（CSS図解ステップ・編集部吹き出し・比較表の埋め込み指示）
-    # -------------------------------------------------------------
-    # -------------------------------------------------------------
-    # 機能2・3統合: プロンプト強化（会話吹き出し(D)・SVGバー比較チャート(E) の埋め込み指示を追加）
-    # -------------------------------------------------------------
     p_txt = f"あなたは{AREA_NAME}の転職・キャリア支援に精通したベテランキャリアアドバイザー兼テクニカルライターです。\n"
     p_txt += f"テーマ: {repo['name']}\n対象エリア: {AREA_NAME}\n"
     p_txt += "1行目に検索キーワード入り日本語タイトルのみ(<h2>不要)。2行目以降にHTMLタグ(<h2><h3><p><ul><li><blockquote><div>)のみで本文出力(<html><body>```不要)。\n"
@@ -534,6 +470,7 @@ for repo in get_topics():
     p_txt += "       - 右側：福岡キャリア編集部アドバイザー（スーツ・薄青枠吹き出し・SVGアイコン＝ネクタイ・自信の笑顔）\n"
     p_txt += "       会話例：「求職者：未経験からIT転職できるか不安です」「アドバイザー：福岡のWeb系受託開発なら未経験歓迎求人が多く、研修制度も充実しています」\n"
     p_txt += "   (E) 横棒グラフ風ビジュアルバー比較チャート（必ず1箇所挿入・年収アップ率・サポート充実度・内定スピード等をCSS幅バー＋数値で視覚化）\n"
+    p_txt += "4. 見出しや表のタイトルに `(A)` `(B)` `(C)` `(D)` `(E)` などの記号を絶対に含めないこと。\n"
     p_txt += "構成:\n"
     p_txt += f"<h2>① {AREA_NAME}における転職市場の現状と課題</h2>\n"
     p_txt += "<h2>② 転職成功のための重要ポイント・選考対策</h2>\n"
@@ -543,9 +480,6 @@ for repo in get_topics():
 
     raw = ask_gemini(p_txt)
     
-    # -------------------------------------------------------------
-    # 機能1実行: タイトルに基づき Wikimedia から実写写真を取得し、最初の <h2> 直下に挿入
-    # -------------------------------------------------------------
     t_line, _, body = raw.partition("\n")
     title = t_line.replace("#", "").strip()
     body = body.replace("```html", "").replace("```", "").strip()
@@ -553,26 +487,48 @@ for repo in get_topics():
     if not is_valid_content(title + body) or "<h2>" not in body:
         continue
 
-    # 検索キーワード決定 → 写真取得
     search_kw = get_search_keyword(title)
     photo_url = fetch_auto_image(search_kw)
     
     if photo_url:
-        # 実写写真カード（角丸・キャプション付き）
         photo_html = f'''<div style="margin:20px 0 28px 0;text-align:center;">
   <figure style="margin:0;">
     <img src="{esc_attr(photo_url)}" alt="{esc_attr(title)}" loading="lazy"
-         style="width:100%;max-width:800px;height:auto;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,0.08);background:#f8fafc;object-fit:cover;aspect-ratio:2/1;">
+         style="width:100%;max-width:800px;height:auto;max-height:340px;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,0.08);background:#f8fafc;object-fit:cover;aspect-ratio:16/9;">
     <figcaption style="margin-top:8px;font-size:0.82rem;color:#64748b;text-align:center;">
       画像出典: <a href="https://commons.wikimedia.org/" target="_blank" rel="noopener noreferrer" style="color:#2563eb;text-decoration:underline;">Wikimedia Commons</a>（{esc_attr(search_kw)}）
     </figcaption>
   </figure>
 </div>'''
     else:
-        # フォールバック：プロ品質SVGビジネスイラスト
-        photo_html = f'''<div style="margin:20px 0 28px 0;">{generate_fallback_business_svg()}</div>'''
+        photo_html = f'''<div style="margin:20px 0 28px 0;">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 340" width="100%" height="auto" style="border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,0.08);">
+    <defs>
+      <linearGradient id="proGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#0f172a"/><stop offset="50%" stop-color="#1e3a8a"/><stop offset="100%" stop-color="#0ea5e9"/>
+      </linearGradient>
+      <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+        <feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+    </defs>
+    <rect width="800" height="340" fill="url(#proGrad)"/>
+    <circle cx="720" cy="60" r="180" fill="#ffffff" opacity="0.06"/>
+    <circle cx="80" cy="280" r="140" fill="#ffffff" opacity="0.04"/>
+    <g transform="translate(340,120)" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow)">
+      <path d="M-80,60 L-80,-40 L-20,20 L40,-20 L100,-60 L160,-80" opacity="0.9"/>
+      <circle cx="-80" cy="60" r="6" fill="#ffffff"/><circle cx="-20" cy="20" r="6" fill="#22d3ee"/>
+      <circle cx="40" cy="-20" r="6" fill="#ffffff"/><circle cx="100" cy="-60" r="6" fill="#22d3ee"/>
+      <circle cx="160" cy="-80" r="6" fill="#ffffff"/>
+    </g>
+    <g transform="translate(600,220)" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.7">
+      <path d="M-30,10 L-30,-30 Q-30,-40 -20,-40 L20,-40 Q30,-40 30,-30 L30,10 Z"/>
+      <path d="M-15,-40 L-15,-50"/><path d="M15,-40 L15,-50"/>
+      <path d="M-30,0 L30,0"/>
+    </g>
+    <text x="400" y="290" fill="#ffffff" font-family="system-ui, sans-serif" font-size="14" font-weight="500" text-anchor="middle" opacity="0.8">AI Agent Lab JP</text>
+  </svg>
+</div>'''
 
-    # 最初の <h2> 直後に写真HTMLを挿入
     h2_pos = body.find("<h2>")
     if h2_pos != -1:
         insert_pos = body.find(">", h2_pos) + 1
@@ -582,21 +538,28 @@ for repo in get_topics():
     ad_block = get_agent_ranking_html(is_article_page=True)
     notice_html = f'<div style="background:#ffffff;border-left:4px solid #d97706;border:1px solid #e2e8f0;padding:12px 16px;margin:20px 0;font-size:0.84rem;color:#475569;line-height:1.6;box-shadow:0 1px 2px rgba(0,0,0,0.03);"><strong>※ 免責・注意事項：</strong>本記事は{AREA_NAME}の公開求人動向・労働市場統計・キャリアノウハウをもとに構成した情報です。各転職エージェントの取扱求人やサービス内容は時期により変動するため、最新情報は必ず各エージェントの公式サイトをご確認ください。</div>'
     
-    h_head = f'<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>{esc_attr(title)} | {esc_attr(SITE_NAME)}</title><link rel="stylesheet" href="..' + chr(47) + 'style.css"></head>'
+    sl = chr(47)
+    h_head = f'<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>{esc_attr(title)} | {esc_attr(SITE_NAME)}</title><link rel="icon" href="..{sl}logo.png"><link rel="stylesheet" href="..{sl}style.css"></head>'
     og_art = build_ogp_tags(title, repo["desc"], fname, True)
-    ld_art = build_json_ld(title, today, f"{SITE_URL}{chr(47)}{fname}")
+    ld_art = build_json_ld(title, today, f"{SITE_URL}{sl}{fname}")
     h_head = h_head[:-7] + og_art + ld_art + h_head[-7:]
     
-    idx_lnk = ".." + chr(47) + "index.html"
+    idx_lnk = ".." + sl + "index.html"
     repo["stars"] = calc_practical_score(title, body)
     
-    # 記事詳細ページ用アイキャッチ画像バナー（h1タイトルの直下に挿入）
-    eyecatch_html = f'<div style="margin:16px 0 24px 0;">{generate_eyecatch_svg(title, False)}</div>'
+    h_body = f'<body><header><div class="container"><a href="{idx_lnk}" class="logo">{esc_attr(SITE_LOGO)}</a></div></header><div class="container" style="display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap;margin-top:24px;"><main class="article-content" style="flex:1;min-width:300px;line-height:1.85;letter-spacing:0.04em;"><div class="meta" style="color:#64748b;font-size:0.85rem;margin-bottom:12px;">公開日: {today} | 🔥 役立ち度: {repo["stars"]}pt</div><h1 style="color:#1e3a8a;font-size:1.8rem;margin-bottom:14px;line-height:1.3;">{esc_attr(title)}</h1>'
     
-    h_body = f'<body><header><div class="container"><a href="{idx_lnk}" class="logo">{esc_attr(SITE_LOGO)}</a></div></header><div class="container" style="display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap;margin-top:24px;"><main class="article-content" style="flex:1;min-width:300px;"><div class="meta" style="color:#64748b;font-size:0.85rem;margin-bottom:12px;">公開日: {today} | 🔥 役立ち度: {repo["stars"]}pt</div><h1 style="color:#1e3a8a;font-size:1.8rem;margin-bottom:14px;line-height:1.3;">{esc_attr(title)}</h1>{eyecatch_html}'
+    # タイポグラフィ調整：本文タグにインラインスタイル付与
+    body = body.replace('<p>', '<p style="margin-bottom:20px;line-height:1.85;letter-spacing:0.04em;">')
+    body = body.replace('<h2>', '<h2 style="margin-top:44px;margin-bottom:16px;line-height:1.4;letter-spacing:0.02em;">')
+    body = body.replace('<h3>', '<h3 style="margin-top:32px;margin-bottom:12px;line-height:1.4;letter-spacing:0.02em;">')
+    body = body.replace('<ul>', '<ul style="margin-bottom:20px;line-height:1.85;letter-spacing:0.04em;">')
+    body = body.replace('<ol>', '<ol style="margin-bottom:20px;line-height:1.85;letter-spacing:0.04em;">')
+    body = body.replace('<blockquote>', '<blockquote style="margin:24px 0;padding:16px 20px;background:#f8fafc;border-left:4px solid #2563eb;border-radius:0 8px 8px 0;line-height:1.85;letter-spacing:0.04em;">')
+    
     h_body += f'{body}{ad_block}{notice_html}<div class="back-link" style="margin:24px 0;"><a href="{idx_lnk}" style="color:#2563eb;text-decoration:none;font-weight:bold;">← 転職ノウハウ・記事一覧へ戻る</a></div>{giscus_html}</main>{art_sidebar_html}</div>'
     
-    rel_art = get_related_html(title, fname, articles_db, ".." + chr(47))
+    rel_art = get_related_html(title, fname, articles_db, ".." + sl)
     h_body = h_body.replace(notice_html, rel_art + notice_html, 1)
     html = h_head + h_body + f'<footer><div class="container">© 2026 {esc_attr(SITE_NAME)}</div></footer></body></html>'
     
@@ -692,9 +655,10 @@ def build_dict(db_file, html_file, page_title, role_desc, init_data, other_file,
     h = (
         f'<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8">'
         f'<meta name="viewport" content="width=device-width, initial-scale=1.0">'
-        f'<title>{esc_attr(page_title)} | {esc_attr(SITE_NAME)}</title>{og_d}<link rel="stylesheet" href="style.css"><{sl}head>'
+        f'<title>{esc_attr(page_title)} | {esc_attr(SITE_NAME)}</title>{og_d}'
+        f'<link rel="icon" href="{esc_attr("logo.png")}"><link rel="stylesheet" href="style.css"><{sl}head>'
         f'<body><header><div class="container"><a href="index.html" class="logo">{esc_attr(SITE_LOGO)}<{sl}a><{sl}div><{sl}header>'
-        f'<main class="container" style="margin-top:24px;"><h1 style="color:#1e3a8a;margin-bottom:10px;">{esc_attr(page_title)}<{sl}h1><p style="color:#475569;margin-bottom:20px;">{esc_attr(role_desc)}<{sl}p>{tabs}{search_box_html}{c_html}<{sl}main>'
+        f'<main class="container" style="margin-top:24px;line-height:1.85;letter-spacing:0.04em;"><h1 style="color:#1e3a8a;margin-bottom:10px;">{esc_attr(page_title)}<{sl}h1><p style="color:#475569;margin-bottom:20px;">{esc_attr(role_desc)}<{sl}p>{tabs}{search_box_html}{c_html}<{sl}main>'
         f'<footer><div class="container">© 2026 {esc_attr(SITE_NAME)} | <a href="privacy.html" style="color:#94a3b8;">プライバシーポリシー・運営者情報<{sl}a><{sl}div><{sl}footer>{d_js}<{sl}body><{sl}html>'
     )
     open(f"docs/{html_file}", "w", encoding="utf-8").write(h)
@@ -736,13 +700,10 @@ sidebar_html = f'''<aside class="sidebar" style="width:310px;flex-shrink:0;">
   </div>
 </aside>'''
 
-# -------------------------------------------------------------
-# 機能1（続き）: トップページの記事一覧カード（make_card）にコンパクトなサムネイルバッジを追加
-# -------------------------------------------------------------
 def make_card(i, a):
     b = "".join([f'<span style="background:#f1f5f9;color:#2563eb;border:1px solid #cbd5e1;font-size:0.72rem;padding:1px 7px;border-radius:4px;">{t}</span>' for t in TAGS_LIST if t.lower() in (a["title"] + a.get("repo_name", "")).lower()])
     thumb_svg = generate_eyecatch_svg(a["title"], True)
-    return f'''<article class="card" data-s="{a["stars"]}" data-i="{i}" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
+    return f'''<article class="card" data-s="{a["stars"]}" data-i="{i}" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,0.05);line-height:1.85;letter-spacing:0.04em;">
   <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;">
     <div style="width:160px;flex-shrink:0;display:none;@media(min-width:600px){{display:block;}}">
       <a href="{a["path"]}" style="text-decoration:none;">{thumb_svg}</a>
@@ -831,7 +792,7 @@ idx_body = (
     f'<body><header><div class="container"><a href="index.html" class="logo">{esc_attr(SITE_LOGO)}</a>'
     f'<p style="margin:6px 0 0;font-size:0.9rem;color:#cbd5e1;">{esc_attr(SITE_DESC)}</p></div></header>'
     f'<div class="container" style="display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap;margin-top:24px;">'
-    f'<main style="flex:1;min-width:300px;">{ui}{top_ranking_html}{no_res_html}<div id="list">{cards}</div></main>{sidebar_html}</div>'
+    f'<main style="flex:1;min-width:300px;line-height:1.85;letter-spacing:0.04em;">{ui}{top_ranking_html}{no_res_html}<div id="list">{cards}</div></main>{sidebar_html}</div>'
     f'<footer><div class="container">© 2026 {esc_attr(SITE_NAME)} | <a href="privacy.html" style="color:#94a3b8;">プライバシーポリシー・運営者情報<{sl}a><{sl}div><{sl}footer>{js}<{sl}body><{sl}html>'
 )
 
@@ -840,7 +801,7 @@ idx_h = (
     f'<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8">'
     f'<meta name="viewport" content="width=device-width, initial-scale=1.0">'
     f'<title>{esc_attr(SITE_NAME)} | {esc_attr(AREA_NAME)}の転職ノウハウ＆エージェント比較</title>{idx_og}'
-    f'<link rel="stylesheet" href="style.css"><{sl}head>'
+    f'<link rel="icon" href="{esc_attr("logo.png")}"><link rel="stylesheet" href="style.css"><{sl}head>'
 )
 
 open("docs/index.html", "w", encoding="utf-8").write(idx_h + idx_body)
@@ -848,7 +809,7 @@ open("docs/index.html", "w", encoding="utf-8").write(idx_h + idx_body)
 privacy_title = "プライバシーポリシー・運営者情報"
 privacy_og = build_ogp_tags(privacy_title, SITE_DESC, "privacy.html", False)
 github_profile_url = f"https://github.com/{owner_slug}"
-privacy_html = f'''<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>{esc_attr(privacy_title)} | {esc_attr(SITE_NAME)}</title>{privacy_og}<link rel="stylesheet" href="style.css"></head><body><header><div class="container"><a href="index.html" class="logo">{esc_attr(SITE_LOGO)}</a><p style="margin:6px 0 0;font-size:0.9rem;color:#cbd5e1;">{esc_attr(SITE_DESC)}</p></div></header><main class="container" style="margin-top:24px;"><div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;padding:24px;box-shadow:0 1px 3px rgba(0,0,0,0.05);"><h1 style="color:#1e3a8a;margin:0 0 16px;font-size:1.6rem;">{esc_attr(privacy_title)}</h1><p style="color:#475569;margin:0 0 24px;line-height:1.7;">本サイト「{esc_attr(SITE_NAME)}」における運営者情報、個人情報の取り扱い、広告配信、免責事項および著作権について定めます。</p><section style="margin-bottom:24px;"><h2 style="color:#1e3a8a;font-size:1.2rem;border-bottom:2px solid #e2e8f0;padding-bottom:6px;margin:0 0 12px;">1. 運営者情報</h2><table style="width:100%;border-collapse:collapse;font-size:0.92rem;"><tr><th style="width:180px;text-align:left;background:#f8fafc;border:1px solid #cbd5e1;padding:10px;color:#1e293b;">サイト名</th><td style="border:1px solid #cbd5e1;padding:10px;color:#334155;">{esc_attr(SITE_NAME)}</td></tr><tr><th style="text-align:left;background:#f8fafc;border:1px solid #cbd5e1;padding:10px;color:#1e293b;">サイトURL</th><td style="border:1px solid #cbd5e1;padding:10px;color:#334155;"><a href="{esc_attr(SITE_URL)}/" style="color:#2563eb;text-decoration:none;">{esc_attr(SITE_URL)}/</a></td></tr><tr><th style="text-align:left;background:#f8fafc;border:1px solid #cbd5e1;padding:10px;color:#1e293b;">運営者</th><td style="border:1px solid #cbd5e1;padding:10px;color:#334155;">{esc_attr(ADMIN_NAME)}</td></tr><tr><th style="text-align:left;background:#f8fafc;border:1px solid #cbd5e1;padding:10px;color:#1e293b;">サイト内容</th><td style="border:1px solid #cbd5e1;padding:10px;color:#334155;">{esc_attr(SITE_DESC)}</td></tr><tr><th style="text-align:left;background:#f8fafc;border:1px solid #cbd5e1;padding:10px;color:#1e293b;">お問い合わせ</th><td style="border:1px solid #cbd5e1;padding:10px;color:#334155;">ご連絡は <a href="{esc_attr(github_profile_url)}" target="_blank" rel="noopener noreferrer" style="color:#2563eb;text-decoration:none;">GitHubプロフィール（@{esc_attr(owner_slug)}）</a> または各記事下部のコメントフォームよりお願いいたします。</td></tr></table></section><section style="margin-bottom:24px;"><h2 style="color:#1e3a8a;font-size:1.2rem;border-bottom:2px solid #e2e8f0;padding-bottom:6px;margin:0 0 12px;">2. 広告の配信・アフィリエイトプログラムについて</h2><p style="color:#334155;line-height:1.75;margin:0 0 10px;">当サイトは、A8.net、もしもアフィリエイト等の第三者配信アフィリエイトプログラムを利用しています。これらの広告配信事業者は、ユーザーの興味に応じた商品やサービスを表示するため、Cookie（クッキー）を使用することがあります。</p><p style="color:#334155;line-height:1.75;margin:0;">Cookieを無効にする設定や、アフィリエイトプログラムに関する詳細は各ASPおよびブラウザの設定をご確認ください。なお、Cookieによって個人を特定する情報は収集されません。</p></section><section style="margin-bottom:24px;"><h2 style="color:#1e3a8a;font-size:1.2rem;border-bottom:2px solid #e2e8f0;padding-bottom:6px;margin:0 0 12px;">3. 免責事項</h2><p style="color:#334155;line-height:1.75;margin:0 0 10px;">当サイトに掲載する記事・比較情報・用語解説は、公開時点の情報をもとに作成していますが、正確性や完全性を保証するものではありません。特に転職エージェントの取扱求人、対応エリア、サポート体制、キャンペーン等のサービス内容は随時変動するため、お申し込みやご利用の際は必ず各公式サイトにて最新情報をご確認ください。</p><p style="color:#334155;line-height:1.75;margin:0;">当サイトの利用や外部リンク先での取引・契約等によって生じたいかなる損害についても、運営者は一切の責任を負いかねます。</p></section><section style="margin-bottom:8px;"><h2 style="color:#1e3a8a;font-size:1.2rem;border-bottom:2px solid #e2e8f0;padding-bottom:6px;margin:0 0 12px;">4. 著作権・リンクについて</h2><p style="color:#334155;line-height:1.75;margin:0 0 10px;">当サイトに掲載されている文章、SVGバナー、構成その他のコンテンツの著作権は、{esc_attr(SITE_NAME)}（運営：{esc_attr(ADMIN_NAME)}）または正当な権利を有する第三者に帰属します。法的に認められる引用の範囲を超えて無断転載・複製・再配布することを禁じます。</p><p style="color:#334155;line-height:1.75;margin:0;">当サイトへのリンクは原則として自由ですが、公序良俗に反するサイトやインラインフレーム等による表示はお控えください。</p></section><div style="margin-top:24px;"><a href="index.html" style="color:#2563eb;text-decoration:none;font-weight:bold;">← トップページへ戻る</a></div></div></main><footer><div class="container">© 2026 {esc_attr(SITE_NAME)} | <a href="privacy.html" style="color:#94a3b8;">プライバシーポリシー・運営者情報</a></div></footer></body></html>'''
+privacy_html = f'''<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>{esc_attr(privacy_title)} | {esc_attr(SITE_NAME)}</title>{privacy_og}<link rel="icon" href="{esc_attr("logo.png")}"><link rel="stylesheet" href="style.css"></head><body><header><div class="container"><a href="index.html" class="logo">{esc_attr(SITE_LOGO)}</a><p style="margin:6px 0 0;font-size:0.9rem;color:#cbd5e1;">{esc_attr(SITE_DESC)}</p></div></header><main class="container" style="margin-top:24px;line-height:1.85;letter-spacing:0.04em;"><div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;padding:24px;box-shadow:0 1px 3px rgba(0,0,0,0.05);"><h1 style="color:#1e3a8a;margin:0 0 16px;font-size:1.6rem;">{esc_attr(privacy_title)}</h1><p style="color:#475569;margin:0 0 24px;line-height:1.7;">本サイト「{esc_attr(SITE_NAME)}」における運営者情報、個人情報の取り扱い、広告配信、免責事項および著作権について定めます。</p><section style="margin-bottom:24px;"><h2 style="color:#1e3a8a;font-size:1.2rem;border-bottom:2px solid #e2e8f0;padding-bottom:6px;margin:0 0 12px;">1. 運営者情報</h2><table style="width:100%;border-collapse:collapse;font-size:0.92rem;"><tr><th style="width:180px;text-align:left;background:#f8fafc;border:1px solid #cbd5e1;padding:10px;color:#1e293b;">サイト名</th><td style="border:1px solid #cbd5e1;padding:10px;color:#334155;">{esc_attr(SITE_NAME)}</td></tr><tr><th style="text-align:left;background:#f8fafc;border:1px solid #cbd5e1;padding:10px;color:#1e293b;">サイトURL</th><td style="border:1px solid #cbd5e1;padding:10px;color:#334155;"><a href="{esc_attr(SITE_URL)}/" style="color:#2563eb;text-decoration:none;">{esc_attr(SITE_URL)}/</a></td></tr><tr><th style="text-align:left;background:#f8fafc;border:1px solid #cbd5e1;padding:10px;color:#1e293b;">運営者</th><td style="border:1px solid #cbd5e1;padding:10px;color:#334155;">{esc_attr(ADMIN_NAME)}</td></tr><tr><th style="text-align:left;background:#f8fafc;border:1px solid #cbd5e1;padding:10px;color:#1e293b;">サイト内容</th><td style="border:1px solid #cbd5e1;padding:10px;color:#334155;">{esc_attr(SITE_DESC)}</td></tr><tr><th style="text-align:left;background:#f8fafc;border:1px solid #cbd5e1;padding:10px;color:#1e293b;">お問い合わせ</th><td style="border:1px solid #cbd5e1;padding:10px;color:#334155;">ご連絡は <a href="{esc_attr(github_profile_url)}" target="_blank" rel="noopener noreferrer" style="color:#2563eb;text-decoration:none;">GitHubプロフィール（@{esc_attr(owner_slug)}）</a> または各記事下部のコメントフォームよりお願いいたします。</td></tr></table></section><section style="margin-bottom:24px;"><h2 style="color:#1e3a8a;font-size:1.2rem;border-bottom:2px solid #e2e8f0;padding-bottom:6px;margin:0 0 12px;">2. 広告の配信・アフィリエイトプログラムについて</h2><p style="color:#334155;line-height:1.75;margin:0 0 10px;">当サイトは、A8.net、もしもアフィリエイト等の第三者配信アフィリエイトプログラムを利用しています。これらの広告配信事業者は、ユーザーの興味に応じた商品やサービスを表示するため、Cookie（クッキー）を使用することがあります。</p><p style="color:#334155;line-height:1.75;margin:0;">Cookieを無効にする設定や、アフィリエイトプログラムに関する詳細は各ASPおよびブラウザの設定をご確認ください。なお、Cookieによって個人を特定する情報は収集されません。</p></section><section style="margin-bottom:24px;"><h2 style="color:#1e3a8a;font-size:1.2rem;border-bottom:2px solid #e2e8f0;padding-bottom:6px;margin:0 0 12px;">3. 免責事項</h2><p style="color:#334155;line-height:1.75;margin:0 0 10px;">当サイトに掲載する記事・比較情報・用語解説は、公開時点の情報をもとに作成していますが、正確性や完全性を保証するものではありません。特に転職エージェントの取扱求人、対応エリア、サポート体制、キャンペーン等のサービス内容は随時変動するため、お申し込みやご利用の際は必ず各公式サイトにて最新情報をご確認ください。</p><p style="color:#334155;line-height:1.75;margin:0;">当サイトの利用や外部リンク先での取引・契約等によって生じたいかなる損害についても、運営者は一切の責任を負いかねます。</p></section><section style="margin-bottom:8px;"><h2 style="color:#1e3a8a;font-size:1.2rem;border-bottom:2px solid #e2e8f0;padding-bottom:6px;margin:0 0 12px;">4. 著作権・リンクについて</h2><p style="color:#334155;line-height:1.75;margin:0 0 10px;">当サイトに掲載されている文章、SVGバナー、構成その他のコンテンツの著作権は、{esc_attr(SITE_NAME)}（運営：{esc_attr(ADMIN_NAME)}）または正当な権利を有する第三者に帰属します。法的に認められる引用の範囲を超えて無断転載・複製・再配布することを禁じます。</p><p style="color:#334155;line-height:1.75;margin:0;">当サイトへのリンクは原則として自由ですが、公序良俗に反するサイトやインラインフレーム等による表示はお控えください。</p></section><div style="margin-top:24px;"><a href="index.html" style="color:#2563eb;text-decoration:none;font-weight:bold;">← トップページへ戻る</a></div></div></main><footer><div class="container">© 2026 {esc_attr(SITE_NAME)} | <a href="privacy.html" style="color:#94a3b8;">プライバシーポリシー・運営者情報</a></div></footer></body></html>'''
 open("docs/privacy.html", "w", encoding="utf-8").write(privacy_html)
 
 urls = [
