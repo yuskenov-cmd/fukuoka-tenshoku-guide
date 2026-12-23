@@ -10,8 +10,10 @@ from __future__ import annotations
 import html
 import json
 import re
+from pathlib import Path
 from typing import Any
 
+import config as _config_module
 from config import (
     AGENTS,
     AREA_NAME,
@@ -265,6 +267,21 @@ a { color: #2563eb; }
 }
 .article-card h3 a { color: #0f172a; text-decoration: none; }
 .article-card h3 a:hover { color: #1e3a8a; text-decoration: underline; }
+.card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: auto;
+}
+.card-tag-badge {
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
 .search-box {
   width: 100%;
   padding: 10px 14px;
@@ -293,6 +310,28 @@ a { color: #2563eb; }
   color: #ffffff;
   border-color: #1e3a8a;
 }
+.contact-box {
+  margin: 26px 0;
+  padding: 20px;
+  background: #f8fafc;
+  border: 1.5px solid #bfdbfe;
+  border-radius: 12px;
+}
+.contact-box h2 {
+  margin-top: 0 !important;
+}
+.contact-btn {
+  display: inline-block;
+  background: #16a34a;
+  color: #ffffff !important;
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 0.95rem;
+  padding: 12px 20px;
+  border-radius: 8px;
+  box-shadow: 0 2px 6px rgba(22, 163, 74, 0.25);
+}
+.contact-btn:hover { background: #15803d; }
 .back-link { margin-top: 24px; text-align: center; }
 .back-link a {
   display: inline-block;
@@ -573,6 +612,32 @@ RATING_LABELS: list[tuple[str, str]] = [
 def esc_attr(value: Any) -> str:
     """HTML属性・テキスト用に安全にエスケープする。"""
     return html.escape(str(value or ""), quote=True)
+
+
+def get_contact_url() -> str:
+    """
+    config.py 経由または config.json 直接読み込みで contact_url を安全に取得する。
+    """
+    cfg_url = str(getattr(_config_module, "CONTACT_URL", "") or "").strip()
+    if cfg_url:
+        return cfg_url
+
+    candidates = [
+        Path.cwd() / "config.json",
+        Path(__file__).resolve().parent / "config.json",
+        Path(__file__).resolve().parent.parent / "config.json",
+    ]
+    for path in candidates:
+        try:
+            if path.is_file():
+                data = json.loads(path.read_text(encoding="utf-8"))
+                if isinstance(data, dict):
+                    val = str(data.get("contact_url") or "").strip()
+                    if val:
+                        return val
+        except (OSError, ValueError, TypeError):
+            continue
+    return ""
 
 
 def _split_agents_general_and_specialized(
@@ -1516,7 +1581,7 @@ def _render_shell(
 <footer class="site-footer">
   <div class="footer-inner">
     <div><strong>{esc_attr(SITE_NAME)}</strong>（運営：{author_name}）</div>
-    <div><a href="{prefix}index.html">トップ</a> ｜ <a href="{prefix}{d1_file}">転職辞典</a> ｜ <a href="{prefix}{d2_file}">業界辞典</a> ｜ <a href="{prefix}privacy.html">運営者情報・免責事項</a></div>
+    <div><a href="{prefix}index.html">トップ</a> ｜ <a href="{prefix}{d1_file}">転職辞典</a> ｜ <a href="{prefix}{d2_file}">業界辞典</a> ｜ <a href="{prefix}privacy.html">運営者情報・免責事項</a> ｜ <a href="{prefix}privacy.html#contact">お問い合わせ</a></div>
     <div style="font-size:0.75rem;color:#94a3b8;">※当サイトの一部リンクにはアフィリエイト広告（PR）が含まれます。</div>
   </div>
 </footer>
@@ -1587,12 +1652,24 @@ def build_index_page(articles: list[dict[str, Any]]) -> str:
         path = str(art.get("path") or "")
         date_str = str(art.get("date") or "")
         cat = get_category_label(title)
+        raw_tags = art.get("tags") if isinstance(art.get("tags"), list) else []
+        clean_tags = [str(t).strip() for t in raw_tags if str(t).strip()]
+        data_tags_val = ",".join(t.lower() for t in clean_tags)
+        tag_badges_html = (
+            '<div class="card-tags">'
+            + "".join(f'<span class="card-tag-badge">{esc_attr(t)}</span>' for t in clean_tags)
+            + "</div>"
+            if clean_tags
+            else ""
+        )
         cards.append(
-            f'<article class="article-card" data-title="{esc_attr(title.lower())}" data-cat="{esc_attr(cat)}">'
+            f'<article class="article-card" data-title="{esc_attr(title.lower())}" '
+            f'data-cat="{esc_attr(cat)}" data-tags="{esc_attr(data_tags_val)}">'
             f'<div style="display:flex;justify-content:space-between;align-items:center;font-size:0.75rem;color:#64748b;">'
             f'<span style="background:#eff6ff;color:#1e3a8a;padding:2px 8px;border-radius:4px;font-weight:700;">{esc_attr(cat)}</span>'
             f'<span>{esc_attr(date_str)}</span></div>'
             f'<h3><a href="{esc_attr(path)}">{esc_attr(title)}</a></h3>'
+            f'{tag_badges_html}'
             f'</article>'
         )
 
@@ -1621,6 +1698,14 @@ def build_index_page(articles: list[dict[str, Any]]) -> str:
   var nores = document.getElementById('nores');
   var btns = document.querySelectorAll('.tag-btn');
   var activeTag = '';
+  function hasTag(csv, target){
+    if (!target) return true;
+    var parts = String(csv || '').split(',');
+    for (var i = 0; i < parts.length; i++){
+      if (parts[i].trim() === target) return true;
+    }
+    return false;
+  }
   function filter(){
     var q = (input ? input.value : '').trim().toLowerCase();
     var cards = grid ? grid.querySelectorAll('.article-card') : [];
@@ -1628,8 +1713,9 @@ def build_index_page(articles: list[dict[str, Any]]) -> str:
     cards.forEach(function(c){
       var t = (c.getAttribute('data-title') || '');
       var cat = (c.getAttribute('data-cat') || '').toLowerCase();
-      var okQ = !q || t.indexOf(q) !== -1 || cat.indexOf(q) !== -1;
-      var okT = !activeTag || t.indexOf(activeTag) !== -1 || cat.indexOf(activeTag) !== -1;
+      var tags = (c.getAttribute('data-tags') || '').toLowerCase();
+      var okQ = !q || t.indexOf(q) !== -1 || cat.indexOf(q) !== -1 || tags.indexOf(q) !== -1;
+      var okT = !activeTag || hasTag(tags, activeTag);
       var vis = okQ && okT;
       c.style.display = vis ? '' : 'none';
       if (vis) shown++;
@@ -1648,7 +1734,7 @@ def build_index_page(articles: list[dict[str, Any]]) -> str:
     b.addEventListener('click', function(){
       btns.forEach(function(x){ x.classList.remove('active'); });
       b.classList.add('active');
-      activeTag = b.getAttribute('data-filter') || '';
+      activeTag = (b.getAttribute('data-filter') || '').toLowerCase();
       filter();
     });
   });
@@ -1708,6 +1794,28 @@ def build_dictionary_page(dict_conf: dict[str, Any], terms: list[dict[str, Any]]
 def build_privacy_page() -> str:
     """運営者情報・評価基準・調査プロセス・プライバシーポリシーページ（privacy.html）を生成する。"""
     author_box = build_author_policy_box()
+    contact_url = get_contact_url()
+    if contact_url:
+        contact_cta = (
+            f'<p style="margin:14px 0 0;">'
+            f'<a href="{esc_attr(contact_url)}" target="_blank" rel="noopener" class="contact-btn">'
+            f'お問い合わせフォームを開く（別タブ） →</a></p>'
+        )
+    else:
+        contact_cta = (
+            '<p style="margin:14px 0 0;font-size:0.86rem;color:#64748b;">'
+            '現在お問い合わせフォームURLが未設定のため、準備完了後にご案内いたします。</p>'
+        )
+    contact_section = (
+        '<section id="contact" class="contact-box">'
+        '<h2>📩 お問い合わせ窓口</h2>'
+        '<p style="margin:0;color:#334155;font-size:0.92rem;">'
+        '記事内容に関するご意見・修正依頼・掲載に関するお問い合わせは、'
+        '以下の専用フォームより受け付けております（通常2〜3営業日以内に確認いたします）。'
+        '</p>'
+        f'{contact_cta}'
+        '</section>'
+    )
     main_html = (
         "<h1>運営者情報・評価基準・プライバシーポリシー</h1>"
         f"{author_box}"
@@ -1738,6 +1846,7 @@ def build_privacy_page() -> str:
         f"<p>{esc_attr(AUTHOR_PROFILE.get('pr_disclosure', ''))}</p>"
         "<h2>免責事項</h2>"
         f"<p>{esc_attr(AUTHOR_PROFILE.get('disclaimer', ''))}</p>"
+        f"{contact_section}"
         '<div class="back-link"><a href="index.html">← トップページへ戻る</a></div>'
     )
     return _render_shell(
