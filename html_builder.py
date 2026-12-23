@@ -45,7 +45,7 @@ SEEKER_PERSONA_TITLE: str = "求職者（20代・転職活動中）"
 EDITOR_LABEL_SHORT: str = "編集部"
 EDITOR_PERSONA_TITLE: str = str(AUTHOR_PROFILE.get("name") or "福岡キャリア編集部")
 
-# 共通CSS（濃紺ヘッダー・緑CTA・レスポンシブ2カラム）
+# 共通CSS（濃紺ヘッダー・緑CTA・レスポンシブ2カラム・3問診断ウィジェット）
 COMMON_CSS: str = """
 * { box-sizing: border-box; }
 body {
@@ -328,12 +328,140 @@ a { color: #2563eb; }
   padding: 14px 16px;
   margin-bottom: 12px;
 }
+.specialized-box {
+  background: #f8fafc;
+  border: 2px dashed #94a3b8;
+  border-radius: 10px;
+  padding: 18px;
+  margin-top: 20px;
+}
+.specialized-badge {
+  background: #0f766e;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.72rem;
+  padding: 2px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.diag-widget {
+  background: linear-gradient(180deg, #f8fafc 0%, #eff6ff 100%);
+  border: 2px solid #bfdbfe;
+  border-radius: 12px;
+  padding: 18px 20px;
+  margin: 18px 0 22px;
+  box-shadow: 0 3px 10px rgba(30, 58, 138, 0.06);
+}
+.diag-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.diag-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #1e3a8a;
+}
+.diag-progress {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #1e3a8a;
+  background: #dbeafe;
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+.diag-step {
+  margin-bottom: 14px;
+}
+.diag-question {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 8px;
+}
+.diag-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 8px;
+}
+.diag-opt-btn {
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  color: #1e293b;
+  border-radius: 8px;
+  padding: 9px 12px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.18s ease;
+}
+.diag-opt-btn:hover {
+  border-color: #1e3a8a;
+  background: #f1f5f9;
+}
+.diag-opt-btn.selected {
+  background: #1e3a8a;
+  color: #ffffff;
+  border-color: #1e3a8a;
+  box-shadow: 0 2px 6px rgba(30, 58, 138, 0.25);
+}
+@keyframes diagFadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.diag-result {
+  display: none;
+  background: #ffffff;
+  border: 2px solid #16a34a;
+  border-radius: 10px;
+  padding: 16px;
+  margin-top: 12px;
+  animation: diagFadeIn 0.35s ease;
+}
+.diag-result.is-visible { display: block; }
+.diag-reset-btn {
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 7px 14px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.diag-reset-btn:hover { background: #e2e8f0; }
 """
 
 
 def esc_attr(value: Any) -> str:
     """HTML属性・テキスト用に安全にエスケープする。"""
     return html.escape(str(value or ""), quote=True)
+
+
+def _split_agents_general_and_specialized(
+    agents: list[dict[str, Any]] | None = None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """
+    総合ランキング上位3社と、特化型サポート枠（4番目以降・category=='specialized'）を分離する。
+    """
+    source = list(AGENTS if agents is None else agents)
+    specialized: list[dict[str, Any]] = []
+    general: list[dict[str, Any]] = []
+    for idx, ag in enumerate(source):
+        if not isinstance(ag, dict):
+            continue
+        cat = str(ag.get("category") or "").strip().lower()
+        rank = int(ag.get("rank", idx + 1) or (idx + 1))
+        if cat in ("specialized", "special", "特化", "特化型") or (rank >= 4 and len(general) >= 3):
+            specialized.append(ag)
+        else:
+            general.append(ag)
+    return general[:3], specialized
 
 
 # =====================================================================
@@ -464,6 +592,197 @@ def build_faq_html(faq_items: list[dict[str, str]] | None = None) -> str:
 
 
 # =====================================================================
+# 3問タップ診断ウィジェット（外部通信なし・Vanilla JS完結）
+# =====================================================================
+def build_diagnosis_widget_html(widget_id: str = "diagWidget") -> str:
+    """
+    Q1/Q2/Q3の3問タップ診断ウィジェットを生成する。
+    設定JSON内の総合案件（AGENTS上位3社）から最適1社（＋併用1社）、推薦理由、
+    緑色CTAボタン、リセットボタンをアニメーション付きで表示する。
+    """
+    general_agents, _ = _split_agents_general_and_specialized(AGENTS)
+    payload = [
+        {
+            "name": str(ag.get("name") or ""),
+            "catch": str(ag.get("catch") or ""),
+            "strong": str(ag.get("strong") or ""),
+            "url": str(ag.get("url") or "#"),
+            "btn": str(ag.get("btn") or "公式サイトで無料相談する →"),
+        }
+        for ag in general_agents
+    ]
+    payload_json = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")
+    wid = esc_attr(widget_id)
+    return f"""
+<section class="diag-widget" id="{wid}" data-diag-widget="1" aria-label="3問タップ転職エージェント診断">
+  <div class="diag-header">
+    <h3 class="diag-title">🎯 3問タップでわかる！おすすめ転職エージェント診断</h3>
+    <span class="diag-progress" data-role="progress">0 / 3 問回答中</span>
+  </div>
+  <div class="diag-step" data-q="q1">
+    <div class="diag-question">Q1. 年齢・キャリアステージを教えてください</div>
+    <div class="diag-options">
+      <button type="button" class="diag-opt-btn" data-q="q1" data-val="young">20代・第二新卒</button>
+      <button type="button" class="diag-opt-btn" data-q="q1" data-val="mid">30代・キャリアアップ</button>
+      <button type="button" class="diag-opt-btn" data-q="q1" data-val="senior">40代以上・管理職</button>
+    </div>
+  </div>
+  <div class="diag-step" data-q="q2">
+    <div class="diag-question">Q2. 転職で最も重視するポイントは？</div>
+    <div class="diag-options">
+      <button type="button" class="diag-opt-btn" data-q="q2" data-val="income">年収アップ・大手</button>
+      <button type="button" class="diag-opt-btn" data-q="q2" data-val="support">未経験・手厚いサポート</button>
+      <button type="button" class="diag-opt-btn" data-q="q2" data-val="balance">福岡定着・ワークライフバランス</button>
+    </div>
+  </div>
+  <div class="diag-step" data-q="q3">
+    <div class="diag-question">Q3. 希望勤務エリアはどこですか？</div>
+    <div class="diag-options">
+      <button type="button" class="diag-opt-btn" data-q="q3" data-val="tenjin">天神・博多</button>
+      <button type="button" class="diag-opt-btn" data-q="q3" data-val="kitakyushu">北九州</button>
+      <button type="button" class="diag-opt-btn" data-q="q3" data-val="kyushu">久留米・その他九州</button>
+    </div>
+  </div>
+  <div class="diag-result" data-role="result" aria-live="polite"></div>
+  <script type="application/json" data-role="agents">{payload_json}</script>
+</section>
+""".strip()
+
+
+def get_diagnosis_script_html() -> str:
+    """全ページ共通で動作するVanilla JS診断ロジック（外部通信なし）。"""
+    return """<script>
+(function(){
+  var widgets = document.querySelectorAll('[data-diag-widget="1"]');
+  if (!widgets.length) return;
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function pickRecommendation(agents, ans) {
+    if (!agents || !agents.length) return null;
+    var a0 = agents[0];
+    var a1 = agents[1] || a0;
+    var a2 = agents[2] || a1;
+
+    var mainAg = a0;
+    var subAg = a1;
+    var reason = '総合力と求人数を兼ね備えており、希望条件に合う案件を幅広く比較しやすいためです。';
+
+    if (ans.q2 === 'income' || ans.q1 === 'senior') {
+      mainAg = a1;
+      subAg = a0;
+      reason = '非公開求人の質と年収交渉力に定評があり、キャリアアップや管理職・大手志向と相性が良いためです。';
+    } else if (ans.q2 === 'support' || ans.q1 === 'young') {
+      mainAg = a2;
+      subAg = a0;
+      reason = '書類添削や面接対策など伴走サポートが丁寧で、20代・第二新卒や未経験からの挑戦を後押ししやすいためです。';
+    } else if (ans.q2 === 'balance' || ans.q3 === 'kitakyushu' || ans.q3 === 'kyushu') {
+      mainAg = a0;
+      subAg = a2;
+      reason = '九州エリアの案件網羅性とオンライン面談の柔軟さがあり、定着や働き方改善を狙いやすいためです。';
+    }
+    if (subAg.name === mainAg.name) {
+      subAg = agents.find(function(x){ return x.name !== mainAg.name; }) || a1;
+    }
+    return { mainAg: mainAg, subAg: subAg, reason: reason };
+  }
+
+  widgets.forEach(function(w){
+    var dataEl = w.querySelector('script[data-role="agents"]');
+    var agents = [];
+    try { agents = JSON.parse(dataEl ? dataEl.textContent : '[]') || []; } catch (e) { agents = []; }
+    var state = { q1: '', q2: '', q3: '' };
+    var progressEl = w.querySelector('[data-role="progress"]');
+    var resultEl = w.querySelector('[data-role="result"]');
+    var btns = w.querySelectorAll('.diag-opt-btn');
+
+    function updateProgress() {
+      var cnt = (state.q1 ? 1 : 0) + (state.q2 ? 1 : 0) + (state.q3 ? 1 : 0);
+      if (progressEl) {
+        progressEl.textContent = cnt === 3 ? '診断完了（3 / 3 問）' : (cnt + ' / 3 問回答中');
+      }
+    }
+
+    function renderResult() {
+      if (!state.q1 || !state.q2 || !state.q3 || !resultEl) return;
+      var rec = pickRecommendation(agents, state);
+      if (!rec) return;
+      var m = rec.mainAg;
+      var s = rec.subAg;
+      var areaMap = { tenjin: '天神・博多', kitakyushu: '北九州', kyushu: '久留米・その他九州' };
+      var areaLabel = areaMap[state.q3] || '福岡県内';
+      resultEl.innerHTML =
+        '<div style="font-size:0.78rem;font-weight:800;color:#16a34a;margin-bottom:4px;">✅ あなたへの最適マッチング結果（' + escapeHtml(areaLabel) + '対応）</div>' +
+        '<div style="font-size:1.15rem;font-weight:800;color:#0f172a;margin-bottom:6px;">◎ 最優先おすすめ：' + escapeHtml(m.name) + '</div>' +
+        '<p style="margin:0 0 10px;font-size:0.86rem;color:#334155;">' + escapeHtml(rec.reason) + '</p>' +
+        '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:0.84rem;color:#1e293b;">' +
+          '<strong>＋ 併用おすすめ：</strong>' + escapeHtml(s.name) +
+          '<div style="font-size:0.78rem;color:#475569;margin-top:2px;">' + escapeHtml(s.catch) + '</div>' +
+        '</div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">' +
+          '<a href="' + escapeHtml(m.url) + '" target="_blank" rel="nofollow sponsored noopener" class="cta-btn" style="flex:1;min-width:220px;">' + escapeHtml(m.btn) + '</a>' +
+          '<button type="button" class="diag-reset-btn" data-role="reset">もう一度診断する</button>' +
+        '</div>';
+      resultEl.classList.remove('is-visible');
+      void resultEl.offsetWidth;
+      resultEl.classList.add('is-visible');
+
+      var resetBtn = resultEl.querySelector('[data-role="reset"]');
+      if (resetBtn) {
+        resetBtn.addEventListener('click', function(){
+          state = { q1: '', q2: '', q3: '' };
+          btns.forEach(function(b){ b.classList.remove('selected'); });
+          resultEl.classList.remove('is-visible');
+          resultEl.innerHTML = '';
+          updateProgress();
+        });
+      }
+    }
+
+    btns.forEach(function(btn){
+      btn.addEventListener('click', function(){
+        var q = btn.getAttribute('data-q');
+        var val = btn.getAttribute('data-val');
+        if (!q || !val) return;
+        state[q] = val;
+        w.querySelectorAll('.diag-opt-btn[data-q="' + q + '"]').forEach(function(b){
+          b.classList.remove('selected');
+        });
+        btn.classList.add('selected');
+        updateProgress();
+        renderResult();
+      });
+    });
+  });
+})();
+</script>"""
+
+
+def inject_before_second_h2(body_html: str, snippet: str) -> str:
+    """
+    各記事の2つ目の<h2>の直前にsnippetを自動挿入する。
+    <h2>が2つ未満の場合は末尾付近（または先頭）へフォールバックする。
+    """
+    if not snippet:
+        return body_html
+    if 'data-diag-widget="1"' in body_html:
+        return body_html
+    matches = list(re.finditer(r"<h2\b[^>]*>", body_html, flags=re.IGNORECASE))
+    if len(matches) >= 2:
+        pos = matches[1].start()
+        return body_html[:pos] + snippet + "\n" + body_html[pos:]
+    if len(matches) == 1:
+        return body_html + "\n" + snippet
+    return snippet + "\n" + body_html
+
+
+# =====================================================================
 # ランキング順位バッジ・エージェント比較UI
 # =====================================================================
 RANK_BADGES: dict[int, str] = {
@@ -483,9 +802,8 @@ def get_rank_badge(idx: int) -> str:
 
 
 def build_quick_comparison_table(agents: list[dict[str, Any]] | None = None) -> str:
-    """最初の<h2>直前に挿入する「結論ファースト・おすすめ比較早見表（上位3社）」を生成する。"""
-    source = AGENTS if agents is None else agents
-    top3 = list(source)[:3]
+    """最初の<h2>直前に挿入する「結論ファースト・おすすめ比較早見表（総合上位3社）」を生成する。"""
+    top3, _ = _split_agents_general_and_specialized(agents)
     if not top3:
         return ""
     rows: list[str] = []
@@ -511,7 +829,7 @@ def build_quick_comparison_table(agents: list[dict[str, Any]] | None = None) -> 
         '<div class="quick-table-wrap">'
         '<div style="padding:10px 14px;background:#eff6ff;border-bottom:1px solid #bfdbfe;'
         'font-size:0.88rem;font-weight:700;color:#1e3a8a;">'
-        f"⚡ 結論ファースト：{esc_attr(AREA_NAME)}おすすめ比較早見表（PR）"
+        f"⚡ 結論ファースト：{esc_attr(AREA_NAME)}おすすめ比較早見表（総合上位3社・PR）"
         "</div>"
         '<table class="quick-table">'
         "<thead><tr>"
@@ -538,40 +856,66 @@ def inject_before_first_h2(body_html: str, snippet: str) -> str:
     return snippet + "\n" + body_html
 
 
+def _render_agent_card(ag: dict[str, Any], badge_html: str) -> str:
+    name = esc_attr(ag.get("name", ""))
+    catch = esc_attr(ag.get("catch", ""))
+    area_spec = esc_attr(ag.get("area_spec", ""))
+    job_count = esc_attr(ag.get("job_count", ""))
+    strong = esc_attr(ag.get("strong", ""))
+    url = esc_attr(ag.get("url", "#"))
+    btn = esc_attr(ag.get("btn", "公式サイトで詳細を見る →"))
+    return (
+        f'<div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;'
+        f'padding:18px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,0.05);">'
+        f'<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">'
+        f'{badge_html}<h4 style="margin:0;font-size:1.12rem;border:none;padding:0;">'
+        f'<a href="{url}" target="_blank" rel="nofollow sponsored noopener" '
+        f'style="color:#1e3a8a;text-decoration:none;">{name}</a></h4></div>'
+        f'<p style="margin:0 0 10px;font-size:0.9rem;color:#0f172a;font-weight:bold;">{catch}</p>'
+        f'<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;'
+        f'padding:10px 12px;font-size:0.85rem;line-height:1.6;margin-bottom:12px;">'
+        f'<div style="color:#475569;"><strong style="color:#1e293b;">📍 対応：</strong> {area_spec}</div>'
+        f'<div style="color:#475569;"><strong style="color:#1e293b;">💼 求人数：</strong> {job_count}</div>'
+        f'<div style="color:#475569;"><strong style="color:#1e293b;">✨ 強み：</strong> {strong}</div>'
+        f'</div>'
+        f'<p style="margin:0;text-align:center;">'
+        f'<a href="{url}" target="_blank" rel="nofollow sponsored noopener" class="cta-btn">{btn}</a>'
+        f'</p></div>'
+    )
+
+
 def get_agent_ranking_html(is_article_page: bool = False) -> str:
-    """記事末尾・詳細ページ用のエージェント比較ランキングボックスを生成する。"""
-    if not AGENTS:
+    """
+    記事末尾・詳細ページ用のエージェント比較ランキングボックスを生成する。
+    総合上位3社と「特化型サポート枠」を明確に分離して表示する。
+    """
+    general_agents, specialized_agents = _split_agents_general_and_specialized(AGENTS)
+    if not general_agents and not specialized_agents:
         return ""
+
     cards: list[str] = []
-    for idx, ag in enumerate(AGENTS, start=1):
+    for idx, ag in enumerate(general_agents, start=1):
         rank = int(ag.get("rank", idx) or idx)
-        badge = get_rank_badge(rank)
-        name = esc_attr(ag.get("name", ""))
-        catch = esc_attr(ag.get("catch", ""))
-        area_spec = esc_attr(ag.get("area_spec", ""))
-        job_count = esc_attr(ag.get("job_count", ""))
-        strong = esc_attr(ag.get("strong", ""))
-        url = esc_attr(ag.get("url", "#"))
-        btn = esc_attr(ag.get("btn", "公式サイトで詳細を見る →"))
-        cards.append(
-            f'<div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;'
-            f'padding:18px;margin-bottom:16px;box-shadow:0 1px 3px rgba(0,0,0,0.05);">'
-            f'<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">'
-            f'{badge}<h4 style="margin:0;font-size:1.12rem;border:none;padding:0;">'
-            f'<a href="{url}" target="_blank" rel="nofollow sponsored noopener" '
-            f'style="color:#1e3a8a;text-decoration:none;">{name}</a></h4></div>'
-            f'<p style="margin:0 0 10px;font-size:0.9rem;color:#0f172a;font-weight:bold;">{catch}</p>'
-            f'<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;'
-            f'padding:10px 12px;font-size:0.85rem;line-height:1.6;margin-bottom:12px;">'
-            f'<div style="color:#475569;"><strong style="color:#1e293b;">📍 対応：</strong> {area_spec}</div>'
-            f'<div style="color:#475569;"><strong style="color:#1e293b;">💼 求人数：</strong> {job_count}</div>'
-            f'<div style="color:#475569;"><strong style="color:#1e293b;">✨ 強み：</strong> {strong}</div>'
-            f'</div>'
-            f'<p style="margin:0;text-align:center;">'
-            f'<a href="{url}" target="_blank" rel="nofollow sponsored noopener" class="cta-btn">{btn}</a>'
-            f'</p></div>'
+        cards.append(_render_agent_card(ag, get_rank_badge(rank)))
+
+    specialized_html = ""
+    if specialized_agents:
+        sp_cards = []
+        for ag in specialized_agents:
+            label = esc_attr(ag.get("badge_label") or "特化型サポート枠")
+            sp_badge = f'<span class="specialized-badge">{label}</span>'
+            sp_cards.append(_render_agent_card(ag, sp_badge))
+        specialized_html = (
+            '<div class="specialized-box">'
+            '<h4 style="margin:0 0 6px;font-size:1.02rem;color:#0f766e;border:none;padding:0;">'
+            '🧩 特化型サポート枠（目的・状況に応じた提携サービス）</h4>'
+            '<p style="margin:0 0 12px;font-size:0.82rem;color:#475569;">'
+            '総合3社とあわせて、特定の支援体制や非公開求人枠を重視する場合に検討できるサービスです。</p>'
+            + "".join(sp_cards)
+            + "</div>"
         )
-    title_text = f"🏆 {AREA_NAME}おすすめ転職エージェント比較ランキング（PR）"
+
+    title_text = f"🏆 {AREA_NAME}おすすめ転職エージェント比較ランキング（総合3社・PR）"
     return (
         f'<div class="ad-box agent-ranking-box" style="background:#ffffff;border:2px solid #cbd5e1;'
         f'border-radius:10px;padding:20px;margin:24px 0;box-shadow:0 4px 6px -1px rgba(0,0,0,0.05);">'
@@ -579,16 +923,17 @@ def get_agent_ranking_html(is_article_page: bool = False) -> str:
         f'※本ページはプロモーションが含まれています（PR）</p>'
         f'<h3 style="margin:0 0 14px;font-size:1.15rem;color:#1e3a8a;'
         f'border-bottom:2px solid #e2e8f0;padding-bottom:10px;">{esc_attr(title_text)}</h3>'
-        f'{"".join(cards)}</div>'
+        f'{"".join(cards)}{specialized_html}</div>'
     )
 
 
 def build_sidebar_ranking_html() -> str:
-    """サイドバー用のコンパクトランキングを生成する。"""
-    if not AGENTS:
+    """サイドバー用のコンパクトランキング（総合上位3社）を生成する。"""
+    general_agents, _ = _split_agents_general_and_specialized(AGENTS)
+    if not general_agents:
         return ""
     items: list[str] = []
-    for idx, ag in enumerate(AGENTS[:3], start=1):
+    for idx, ag in enumerate(general_agents[:3], start=1):
         rank = int(ag.get("rank", idx) or idx)
         badge = get_rank_badge(rank)
         name = esc_attr(ag.get("name", ""))
@@ -677,7 +1022,6 @@ def ensure_dialogue_labels(body_html: str) -> str:
         "margin-top:4px;line-height:1.2;white-space:nowrap;"
     )
 
-    # 既存の不揃いなロールラベルspanを除去して正規化
     cleaned = re.sub(
         r'<span\b[^>]*>\s*(?:求職者|編集部アドバイザー|編集部)\s*</span>',
         "",
@@ -685,14 +1029,12 @@ def ensure_dialogue_labels(body_html: str) -> str:
         flags=re.DOTALL,
     )
 
-    # すでに縦並びラッパーdivがある場合でも二重ラップを避けるため、出現順にラベルだけ付与
     counter = {"idx": 0}
 
     def _assign_by_order(match: re.Match[str]) -> str:
         svg_html = match.group(0)
         order = counter["idx"]
         counter["idx"] += 1
-        # 1個目(0)=求職者, 2個目(1)=編集部, 以降交互
         if order % 2 == 0:
             role_text = SEEKER_LABEL_SHORT
             label_style = seeker_label_style
@@ -706,7 +1048,6 @@ def ensure_dialogue_labels(body_html: str) -> str:
             f"</div>"
         )
 
-    # 既存のdialogue-avatarラッパーがあれば外してから再割り当て（べき等性を保証）
     cleaned = re.sub(
         r'<div\b[^>]*class="dialogue-avatar"[^>]*>\s*(<svg\b[^>]*>.*?</svg>)\s*</div>',
         r"\1",
@@ -865,12 +1206,13 @@ def _render_shell(
     extra_head_html: str = "",
     extra_script_html: str = "",
 ) -> str:
-    """全ページ共通のHTMLシェル（濃紺ヘッダー・サイドバー・フッター）を生成する。"""
+    """全ページ共通のHTMLシェル（濃紺ヘッダー・サイドバー・フッター・3問診断JS）を生成する。"""
     ogp = build_ogp_tags(page_title, meta_desc, rel_path=rel_path, is_article=is_article)
     d1_file = esc_attr(DICT_1.get("html_file", "glossary.html"))
     d2_file = esc_attr(DICT_2.get("html_file", "ai-dict.html"))
     author_name = esc_attr(AUTHOR_PROFILE.get("name", EDITOR_PERSONA_TITLE))
     sidebar_ranking = build_sidebar_ranking_html()
+    diag_script = get_diagnosis_script_html()
     return f"""<!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -923,6 +1265,7 @@ def _render_shell(
     <div style="font-size:0.75rem;color:#94a3b8;">※当サイトの一部リンクにはアフィリエイト広告（PR）が含まれます。</div>
   </div>
 </footer>
+{diag_script}
 {extra_script_html}
 </body>
 </html>"""
@@ -941,10 +1284,13 @@ def build_article_page(
     update_str: str = "",
     faq_items: list[dict[str, str]] | None = None,
 ) -> str:
-    """個別記事HTMLを生成する（比較早見表・ラベル補完・FAQ・JSON-LD・運営者情報を自動反映）。"""
+    """個別記事HTMLを生成する（比較早見表・2つ目h2直前3問診断・ラベル補完・FAQ・JSON-LD・運営者情報を自動反映）。"""
     clean_body = ensure_dialogue_labels(body_html)
     quick_table = build_quick_comparison_table(AGENTS)
     clean_body = inject_before_first_h2(clean_body, quick_table)
+    slug = re.sub(r"[^a-zA-Z0-9_-]", "_", rel_path or "article")
+    diag_widget = build_diagnosis_widget_html(widget_id=f"diagArticle_{slug}")
+    clean_body = inject_before_second_h2(clean_body, diag_widget)
 
     meta_bar = build_article_meta_bar(title, date_str, clean_body, update_str=update_str)
     faq_html = build_faq_html(faq_items)
@@ -978,7 +1324,7 @@ def build_article_page(
 
 
 def build_index_page(articles: list[dict[str, Any]]) -> str:
-    """TOPページHTMLを生成する（重複排除・検索0件メッセージ#noresは初期空でJS動的生成）。"""
+    """TOPページHTMLを生成する（検索欄下3問診断・重複排除・検索0件メッセージ#noresは初期空でJS動的生成）。"""
     unique_articles = deduplicate_articles(articles)
     cards: list[str] = []
     for art in unique_articles:
@@ -999,12 +1345,14 @@ def build_index_page(articles: list[dict[str, Any]]) -> str:
         f'<button class="tag-btn" type="button" data-filter="{esc_attr(t.lower())}">{esc_attr(t)}</button>'
         for t in TAGS_LIST
     )
+    diag_widget = build_diagnosis_widget_html(widget_id="diagTop")
 
     # #nores は初期HTMLにテキストを一切持たせず空コンテナにする（SEOクリーン化）
     main_html = (
         f'<h1 style="margin-bottom:8px;">{esc_attr(SITE_NAME)}</h1>'
         f'<p style="margin:0 0 18px;color:#475569;font-size:0.92rem;">{esc_attr(SITE_DESC)}</p>'
         '<input id="searchInput" class="search-box" type="search" placeholder="キーワードで記事を検索（例：IT、天神、年収、面接）">'
+        f"{diag_widget}"
         f'<div class="tag-list">{tags_html}</div>'
         f'<div id="articleGrid" class="article-grid">{"".join(cards)}</div>'
         '<div id="nores"></div>'
