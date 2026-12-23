@@ -1406,14 +1406,16 @@ def get_category_label(title: str) -> str:
     t = title.lower()
     if any(w in t for w in ["エージェント", "サイト", "比較", "おすすめ"]):
         return "エージェント比較"
-    if any(w in t for w in ["年収", "給与", "相場", "手取り"]):
-        return "年収・給与相場"
     if any(w in t for w in ["面接", "職務経歴書", "履歴書", "志望動機", "選考"]):
         return "書類・面接対策"
-    if any(w in t for w in ["天神", "博多", "北九州", "福岡", "uターン", "iターン"]):
-        return "福岡エリア動向"
-    if any(w in t for w in ["20代", "30代", "未経験", "キャリア", "女性"]):
+    if any(w in t for w in ["uターン", "iターン", "移住", "ビッグバン"]):
+        return "地域・エリア"
+    if any(w in t for w in ["20代", "30代", "未経験", "異業種", "女性"]):
         return "キャリア戦略"
+    if any(w in t for w in ["年収", "給与", "相場", "手取り"]):
+        return "年収・給与相場"
+    if any(w in t for w in ["天神", "博多", "北九州", "福岡"]):
+        return "地域・エリア"
     return "転職ノウハウ"
 
 
