@@ -38,8 +38,8 @@ AGENTS           = config.get("agents", [
 ])
 BUSINESS_IMAGES = config.get("business_images", [])
 
-owner_slug = "yuskenov-cmd"
-repo_slug  = "fukuoka-tenshoku-guide"
+owner_slug = SITE_URL.split("//")[-1].split(".")[0] if "github.io" in SITE_URL else "owner"
+repo_slug  = SITE_URL.split("github.io/")[-1].strip("/") if "github.io" in SITE_URL else "fukuoka-career"
 
 client = genai.Client(api_key=os.environ["GEMINI_API_KEY"], http_options=types.HttpOptions(timeout=120000))
 os.makedirs("docs/articles", exist_ok=True)
@@ -593,13 +593,15 @@ def build_dict(db_file, html_file, page_title, role_desc, init_data, other_file,
 def rebuild_existing_articles():
     """docs/articles/ 内の既存HTMLを最新テンプレート・デザイン・画像で再生成"""
     global owner_slug, repo_slug
+    if not owner_slug:
+        owner_slug = SITE_URL.split("//")[-1].split(".")[0] if "github.io" in SITE_URL else "owner"
+    if not repo_slug:
+        repo_slug = SITE_URL.split("github.io/")[-1].strip("/") if "github.io" in SITE_URL else "fukuoka-career"
 
     sl = "/"
     articles_dir = "docs/articles"
     if not os.path.exists(articles_dir):
         return
-
-    old_site_url = "[https://yuskenov-cmd.github.io/fukuoka-tenshoku-guide](https://yuskenov-cmd.github.io/fukuoka-tenshoku-guide)"
 
     for fname in os.listdir(articles_dir):
         if not fname.endswith(".html"):
@@ -610,8 +612,6 @@ def rebuild_existing_articles():
                 html_content = f.read()
         except Exception:
             continue
-
-        html_content = html_content.replace(old_site_url, SITE_URL)
 
         # タイトル抽出
         title_match = re.search(r"<title>([^<]+)\s*\|\s*[^<]+</title>", html_content)
@@ -739,7 +739,6 @@ def rebuild_existing_articles():
         h_body += '</div>'
 
         html_out = h_head + h_body + f'<footer><div class="container">© 2026 {esc_attr(SITE_NAME)}</div></footer></body></html>'
-        html_out = html_out.replace(old_site_url, SITE_URL)
 
         with open(fpath, "w", encoding="utf-8") as f:
             f.write(html_out)
@@ -758,6 +757,11 @@ def rebuild_existing_articles():
 def main():
     """新規記事生成 → 辞典更新 → トップ/プライバシー/サイトマップ生成 → 既存記事リビルド の順で実行"""
     global articles_db, seen_t, seen_u, owner_slug, repo_slug
+
+    if not owner_slug:
+        owner_slug = SITE_URL.split("//")[-1].split(".")[0] if "github.io" in SITE_URL else "owner"
+    if not repo_slug:
+        repo_slug = SITE_URL.split("github.io/")[-1].strip("/") if "github.io" in SITE_URL else "fukuoka-career"
 
     # --------------------------------------------------
     # 1. 新規記事の生成（2本）
