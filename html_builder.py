@@ -1795,7 +1795,21 @@ def build_dictionary_page(dict_conf: dict[str, Any], terms: list[dict[str, Any]]
 
 def build_privacy_page() -> str:
     """運営者情報・評価基準・調査プロセス・プライバシーポリシーページ（privacy.html）を生成する。"""
-    author_box = build_author_policy_box()
+    name = esc_attr(AUTHOR_PROFILE.get("name", EDITOR_PERSONA_TITLE))
+    specialty = esc_attr(AUTHOR_PROFILE.get("specialty", ""))
+    desc = esc_attr(AUTHOR_PROFILE.get("description", ""))
+    policy = esc_attr(AUTHOR_PROFILE.get("editorial_policy", ""))
+    author_box = (
+        '<section class="author-policy-box" style="margin:26px 0;padding:18px;background:#f8fafc;'
+        'border:1px solid #cbd5e1;border-radius:10px;font-size:0.85rem;color:#334155;line-height:1.7;">'
+        '<h3 style="margin:0 0 10px;font-size:1rem;color:#1e3a8a;border-bottom:1px solid #cbd5e1;padding-bottom:6px;">'
+        '📝 運営者情報・評価基準・編集方針</h3>'
+        f'<p style="margin:0 0 6px;"><strong>運営・監修：</strong>{name}</p>'
+        f'<p style="margin:0 0 6px;"><strong>専門領域：</strong>{specialty}</p>'
+        f'<p style="margin:0 0 8px;">{desc}</p>'
+        f'<p style="margin:0;"><strong>評価基準・編集方針：</strong>{policy}</p>'
+        '</section>'
+    )
     contact_url = get_contact_url()
     if contact_url:
         contact_cta = (
