@@ -190,17 +190,23 @@ def _post_openrouter_request(
     if use_json_format:
         body["response_format"] = {"type": "json_object"}
 
+    def _to_ascii_header(value: str, fallback: str = "", max_len: int = 120) -> str:
+        cleaned = re.sub(r"[\r\n]+", " ", value).encode("ascii", "ignore").decode("ascii").strip()
+        if not cleaned:
+            cleaned = fallback
+        return cleaned[:max_len] if max_len > 0 else cleaned
+
     site_url = str(_get_config_value("SITE_URL", "") or "").strip()
     site_name = str(_get_config_value("SITE_NAME", "") or "").strip()
     headers: dict[str, str] = {
-        "Authorization": f"Bearer {api_key}",
+        "Authorization": _to_ascii_header(f"Bearer {api_key}", max_len=0),
         "Content-Type": "application/json",
         "Accept": "application/json",
     }
-    if site_url:
-        headers["HTTP-Referer"] = site_url
-    if site_name:
-        headers["X-Title"] = site_name[:120]
+    safe_site_url = _to_ascii_header(site_url, max_len=512)
+    if safe_site_url:
+        headers["HTTP-Referer"] = safe_site_url
+    headers["X-Title"] = _to_ascii_header(site_name, fallback="Fukuoka Career Navi", max_len=120)
 
     req = urllib.request.Request(
         endpoint,
