@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://fukuoka-tenshoku-guide.pages.dev/sitemap.xml

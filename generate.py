@@ -1,1105 +1,402 @@
-import os, time, re, json, difflib, random, datetime, urllib.request, urllib.parse, hashlib, ssl, html
-from urllib.parse import quote
-from google import genai
-from google.genai import types
+"""
+generate.py - 全体オーケストレーション（制御）モジュール
 
-CONFIG_FILE = "config.json"
-if not os.path.exists(CONFIG_FILE):
-    raise FileNotFoundError("config.json が見つかりません。同一ディレクトリに配置してください。")
+config / llm_client / html_builder / data_manager を統合し、
+記事生成・辞典更新・全HTML再構築・sitemap.xml / robots.txt 生成を行う。
+"""
 
-with open(CONFIG_FILE, "r", encoding="utf-8") as f:
-    config = json.load(f)
+from __future__ import annotations
 
-SITE_URL         = config.get("site_url", "https://example.github.io/fukuoka-career").rstrip("/")
-SITE_NAME        = config.get("site_name", "福岡キャリアナビ")
-SITE_LOGO        = config.get("site_logo", "💼 福岡キャリアナビ")
-SITE_DESC        = config.get("site_desc", "福岡（天神・博多・北九州）の転職ノウハウ・年収相場・おすすめ転職エージェントを解説するキャリア支援メディア")
-AREA_NAME        = config.get("area_name", "福岡転職・キャリア")
-ADMIN_NAME       = config.get("admin_name", "福岡キャリア編集部")
-ADMIN_BIO        = config.get("admin_bio", "福岡エリア（天神・博多・北九州）の最新求人動向・年収相場・転職エージェント活用法を分かりやすく解説。納得のいくキャリア選択をサポートします。")
-TAGS_LIST        = config.get("tags", ["福岡転職", "天神", "博多", "北九州", "年収相場", "転職エージェント", "キャリア"])
-DICT_1           = config.get("dict_1", {
-    "db_file": "glossary_db.json",
-    "html_file": "glossary.html",
-    "title": "📘 転職・キャリア基礎用語辞典",
-    "desc": "求人票の読み方、雇用形態、選考対策、年収交渉など転職活動に必須の用語を網羅",
-    "init": [{"term": "非公開求人", "cat": "求人", "kw": "非公開求人", "desc": "一般の転職サイトには掲載されず、転職エージェント経由でのみ紹介される求人。"}]
-})
-DICT_2           = config.get("dict_2", {
-    "db_file": "ai_dict_db.json",
-    "html_file": "ai-dict.html",
-    "title": "🏙️ 福岡エリア・業界用語辞典",
-    "desc": "天神・博多・北九州の主要産業や地場企業、福岡転職で知っておきたい業界用語を解説",
-    "init": [{"term": "天神ビッグバン", "cat": "エリア動向", "kw": "天神", "desc": "福岡市天神地区の建て替え促進プロジェクト。IT企業やオフィス需要の拡大に伴い求人も増加。"}]
-})
-AGENTS           = config.get("agents", [
-    {"rank":1,"name":"おすすめ転職エージェントA","catch":"福岡・九州エリアの求人に強い","area_spec":"福岡・天神・博多・北九州","job_count":"豊富","strong":"地場優良企業から大手まで幅広く対応","url":"#","btn":"公式サイトで詳細を見る →"},
-    {"rank":2,"name":"おすすめ転職エージェントB","catch":"年収アップ・キャリア転職に特化","area_spec":"全国対応（福岡拠点あり）","job_count":"非公開求人多数","strong":"手厚い面接対策・書類添削サポート","url":"#","btn":"公式サイトで詳細を見る →"}
-])
-BUSINESS_IMAGES = config.get("business_images", [])
+import argparse
+import datetime
+import html as html_lib
+import os
+import re
+import sys
+from typing import Any
+from urllib.parse import urljoin
 
-owner_slug = SITE_URL.split("//")[-1].split(".")[0] if "github.io" in SITE_URL else "owner"
-repo_slug  = SITE_URL.split("github.io/")[-1].strip("/") if "github.io" in SITE_URL else "fukuoka-career"
-
-client = genai.Client(api_key=os.environ["GEMINI_API_KEY"], http_options=types.HttpOptions(timeout=120000))
-os.makedirs("docs/articles", exist_ok=True)
-DB_FILE = "articles_db.json"
-
-raw_db = json.load(open(DB_FILE, encoding="utf-8")) if os.path.exists(DB_FILE) else []
-articles_db, seen_t, seen_u = [], [], set()
-
-def is_dup(t):
-    return any(difflib.SequenceMatcher(None, t.lower(), x.lower()).ratio() > 0.52 for x in seen_t)
-
-NG_WORDS = [
-    "宇宙", "デブリ", "衛星", "発電所", "原子力", "クリーンルーム", "半導体製造装置",
-    "手術", "臨床試験", "治験", "スマートシティ", "交通信号", "都市ガス", "港湾クレーン",
-    "軌道制御", "スマートグリッド", "蓄電池", "反社", "反社会的勢力", "闇バイト",
-    "治療", "診断", "医薬品", "農業", "プラント", "金融", "医療", "病院",
-    # 旧テスト記事・前身サイト（自動化系）クリーンアップ用ワード
-    "不動産テック自動化", "スクレイピング", "playwright", "ai agent lab",
-    "n8n", "dify", "mcp", "ワークフロー", "レンタルサーバー", "ミライサーバー", "お名前.com"
-]
-
-def is_valid_content(text):
-    if not text:
-        return True
-    t = str(text).lower()
-    return not any(word.lower() in t for word in NG_WORDS)
-
-def esc_attr(s):
-    return str(s).replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;").replace(">", "&gt;")
-
-# ===================== 共通ヘルパー =====================
-SVG_FAVICON = (
-    '<link rel="icon" type="image/svg+xml" '
-    'href="data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 64 64\'%3E'
-    '%3Crect width=\'64\' height=\'64\' rx=\'16\' fill=\'%231e3a8a\'/%3E'
-    '%3Crect x=\'14\' y=\'36\' width=\'9\' height=\'14\' rx=\'2\' fill=\'%23ffffff\' opacity=\'0.85\'/%3E'
-    '%3Crect x=\'27\' y=\'28\' width=\'9\' height=\'22\' rx=\'2\' fill=\'%23ffffff\'/%3E'
-    '%3Crect x=\'40\' y=\'18\' width=\'9\' height=\'32\' rx=\'2\' fill=\'%23ffffff\'/%3E'
-    '%3Ccircle cx=\'44.5\' cy=\'12\' r=\'4.5\' fill=\'%2316a34a\'/%3E'
-    '%3C/svg%3E">'
+from config import (
+    ARTICLES_DIR,
+    DB_PATH,
+    DICT_1,
+    DICT_2,
+    DOCS_DIR,
+    SITE_URL,
+    ensure_directories,
+)
+from data_manager import (
+    is_duplicate_article,
+    is_manually_edited,
+    load_all_dicts,
+    load_articles_db,
+    save_articles_db,
+    save_dict_db,
+)
+from html_builder import (
+    build_article_page,
+    build_dictionary_page,
+    build_index_page,
+    build_privacy_page,
+    deduplicate_articles,
+)
+from llm_client import (
+    generate_article_data,
+    generate_dict_term,
 )
 
-def build_ogp_tags(title, desc, rel_path="", is_article=False):
-    sl = "/"
-    u = f"{SITE_URL}{sl}{rel_path.lstrip(sl)}" if rel_path else f"{SITE_URL}{sl}"
-    og_type = "article" if is_article else "website"
-    t, d = esc_attr(title), esc_attr(desc[:120])
-    return f'<meta property="og:title" content="{t}"><meta property="og:description" content="{d}"><meta property="og:type" content="{og_type}"><meta property="og:url" content="{esc_attr(u)}">'
 
-def build_json_ld(title, date_str, url_str):
-    data = {"@context": "https://schema.org", "@type": "Article", "headline": title, "datePublished": date_str, "url": url_str}
-    js = json.dumps(data, ensure_ascii=False)
-    return f'<script type="application/ld+json">{js}</script>'
+def _jst_today_str() -> str:
+    jst = datetime.timezone(datetime.timedelta(hours=9))
+    return datetime.datetime.now(jst).strftime("%Y-%m-%d")
 
-def get_related_html(curr_title, curr_path, db, prefix="../"):
-    words = [t.lower() for t in TAGS_LIST] + [AREA_NAME.lower(), "転職", "福岡", "天神", "博多", "北九州", "年収", "面接", "エージェント"]
-    hits = [w for w in words if w in curr_title.lower()]
-    pool = [x for x in db if x.get("path") != curr_path]
-    scored = []
-    for x in pool:
-        tl = x.get("title", "").lower()
-        sc = sum(1 for w in hits if w in tl)
-        scored.append((sc, x))
-    scored.sort(key=lambda pair: pair[0], reverse=True)
-    picks = [x for _, x in scored[:3]]
-    if not picks:
+
+def _atomic_write_text(path: str, content: str) -> None:
+    parent = os.path.dirname(os.path.abspath(path))
+    os.makedirs(parent, exist_ok=True)
+    tmp_path = f"{path}.tmp.{os.getpid()}"
+    with open(tmp_path, "w", encoding="utf-8") as f:
+        f.write(content)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp_path, path)
+
+
+def _normalize_rel_path(rel_path: str) -> str:
+    clean = (rel_path or "").strip().replace("\\", "/").lstrip("/")
+    if clean.startswith("docs/"):
+        clean = clean[5:]
+    return clean
+
+
+def _resolve_doc_file_path(rel_path: str) -> str:
+    clean = _normalize_rel_path(rel_path)
+    return os.path.join(DOCS_DIR, *clean.split("/")) if clean else os.path.join(DOCS_DIR, "index.html")
+
+
+def _allocate_new_article_path(date_str: str, existing_articles: list[dict[str, Any]]) -> str:
+    """同日の既存記事と衝突しない新規記事パス（articles/YYYY-MM-DD-N.html）を採番する。"""
+    used: set[str] = set()
+    for art in existing_articles:
+        p = _normalize_rel_path(str(art.get("path") or ""))
+        if p:
+            used.add(p)
+        if os.path.exists(_resolve_doc_file_path(p)):
+            used.add(p)
+
+    seq = 1
+    while True:
+        candidate = f"articles/{date_str}-{seq}.html"
+        if candidate not in used:
+            return candidate
+        seq += 1
+
+
+def _extract_body_from_existing_html(file_path: str) -> str:
+    """既存HTMLファイルから <div class="article-body">...</div> の中身を抽出する。"""
+    if not file_path or not os.path.exists(file_path):
         return ""
-    lis = "".join([
-        f'<li style="margin-bottom:8px;"><a href="{prefix}{x["path"]}" style="color:#2563eb;text-decoration:none;">{esc_attr(x["title"])}</a></li>'
-        for x in picks
-    ])
-    return f'<div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:16px;margin:20px 0;box-shadow:0 1px 3px rgba(0,0,0,0.05);"><h3 style="margin:0 0 10px;font-size:1rem;color:#1e3a8a;">🔗 関連記事</h3><ul style="margin:0;padding-left:18px;">{lis}</ul></div>'
-
-# ===================== 会話吹き出しUI =====================
-def generate_speech_bubble_dialogue() -> str:
-    seeker_icon = '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="48" height="48" style="flex-shrink:0;border-radius:50%;background:#f1f5f9;border:2px solid #cbd5e1;">
-  <circle cx="32" cy="28" r="18" fill="#fde68a"/>
-  <circle cx="25" cy="24" r="3" fill="#374151"/><circle cx="39" cy="24" r="3" fill="#374151"/>
-  <path d="M22 38 Q32 46 42 38" stroke="#374151" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-  <path d="M26 32 Q32 30 38 32" stroke="#374151" stroke-width="1.5" fill="none" stroke-linecap="round" opacity="0.5"/>
-</svg>'''
-    advisor_icon = '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="48" height="48" style="flex-shrink:0;border-radius:50%;background:#dcfce7;border:2px solid #16a34a;">
-  <circle cx="32" cy="26" r="16" fill="#86efac"/>
-  <path d="M16 52 Q32 38 48 52 Z" fill="#1e3a8a"/>
-  <circle cx="26" cy="22" r="2.5" fill="#166534"/><circle cx="38" cy="22" r="2.5" fill="#166534"/>
-  <path d="M24 34 Q32 38 40 34" stroke="#166534" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-</svg>'''
-    label_style = 'style="font-size:0.72rem;font-weight:bold;color:#475569;text-align:center;margin-top:4px;display:block;"'
-    return f'''<div class="dialogue-block" style="margin:28px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
-  <div style="display:flex;gap:12px;align-items:flex-start;margin-bottom:18px;">
-    <div style="width:48px;display:flex;flex-direction:column;align-items:center;">
-      <div style="width:48px;height:48px;display:flex;align-items:center;justify-content:center;">{seeker_icon}</div>
-      <span {label_style}>求職者</span>
-    </div>
-    <div style="flex:1;background:#f8fafc;border:1px solid #e2e8f0;border-radius:16px;padding:14px 16px;position:relative;box-shadow:0 2px 8px rgba(0,0,0,0.04);">
-      <div style="position:absolute;left:-10px;top:18px;width:0;height:0;border:10px solid transparent;border-right-color:#f8fafc;border-left:0;"></div>
-      <strong style="color:#475569;font-size:0.85rem;display:block;margin-bottom:4px;">🧑 求職者（20代・転職活動中）</strong>
-      <p style="margin:0;color:#1e293b;font-size:0.9rem;line-height:1.7;">【ここに悩み・疑問文をGeminiが記述】</p>
-    </div>
-  </div>
-  <div style="display:flex;gap:12px;align-items:flex-start;flex-direction:row-reverse;">
-    <div style="width:48px;display:flex;flex-direction:column;align-items:center;">
-      <div style="width:48px;height:48px;display:flex;align-items:center;justify-content:center;">{advisor_icon}</div>
-      <span {label_style}>編集部アドバイザー</span>
-    </div>
-    <div style="flex:1;background:#f0f9ff;border:1px solid #bae6fd;border-left:4px solid #1e3a8a;border-radius:16px;padding:14px 16px;position:relative;box-shadow:0 2px 8px rgba(30,58,138,0.06);">
-      <div style="position:absolute;right:-10px;top:18px;width:0;height:0;border:10px solid transparent;border-left-color:#f0f9ff;border-right:0;"></div>
-      <strong style="color:#1e3a8a;font-size:0.85rem;display:block;margin-bottom:4px;">👨‍💼 編集部アドバイザー</strong>
-      <p style="margin:0;color:#1e293b;font-size:0.9rem;line-height:1.7;">【ここにプロ視点の具体的アドバイスをGeminiが記述】</p>
-    </div>
-  </div>
-</div>'''
-
-# ===================== 会話吹き出しアバターラベル補完 =====================
-def ensure_dialogue_labels(body_html: str) -> str:
-    if not body_html:
-        return body_html
-
-    container_style = (
-        "width:56px;flex-shrink:0;display:flex;flex-direction:column;align-items:center;"
-    )
-    advisor_label_style = (
-        "font-size:0.72rem;font-weight:bold;color:#1e3a8a;text-align:center;"
-        "margin-top:4px;line-height:1.2;white-space:nowrap;"
-    )
-    seeker_label_style = (
-        "font-size:0.72rem;font-weight:bold;color:#475569;text-align:center;"
-        "margin-top:4px;line-height:1.2;white-space:nowrap;"
-    )
-
-    # 1. SVGを退避しつつ、既存の不揃いなラベルを除去してリセット
-    svg_slots: list[str] = []
-
-    def _stash_svg(match: re.Match) -> str:
-        svg_slots.append(match.group(0))
-        return f"__SVG_SLOT_{len(svg_slots) - 1}__"
-
-    cleaned = re.sub(r"<svg\b[^>]*>.*?</svg>", _stash_svg, body_html, flags=re.DOTALL)
-    cleaned = re.sub(
-        r'<span\b[^>]*>\s*(?:求職者|編集部アドバイザー|編集部)\s*</span>',
-        "",
-        cleaned,
-        flags=re.DOTALL,
-    )
-
-    # 2. すでに縦並びコンテナで包まれている箇所の重複ラップを避けつつ、SVG＋短いラベルで統一
-    def _build_wrapped(svg_html: str) -> str:
-        is_advisor = any(c in svg_html for c in ("#16a34a", "#86efac", "#1e3a8a", "#0284c7", "#2563eb"))
-        role_text = "編集部" if is_advisor else "求職者"
-        label_style = advisor_label_style if is_advisor else seeker_label_style
-        return (
-            f'<div style="{container_style}">'
-            f'{svg_html}'
-            f'<span style="{label_style}">{role_text}</span>'
-            f'</div>'
-        )
-
-    def _restore_in_container(match: re.Match) -> str:
-        open_tag = match.group(1)
-        inner = match.group(2)
-        close_tag = match.group(3)
-
-        def _replace_slot(m: re.Match) -> str:
-            idx = int(m.group(1))
-            svg_html = svg_slots[idx]
-            is_advisor = any(c in svg_html for c in ("#16a34a", "#86efac", "#1e3a8a", "#0284c7", "#2563eb"))
-            role_text = "編集部" if is_advisor else "求職者"
-            label_style = advisor_label_style if is_advisor else seeker_label_style
-            return f'{svg_html}<span style="{label_style}">{role_text}</span>'
-
-        restored_inner = re.sub(r"___SVG_SLOT_(\d+)___", _replace_slot, inner)
-        return f"{open_tag}{restored_inner}{close_tag}"
-
-    container_pattern = re.compile(
-        r'(<div\b[^>]*style="[^"]*flex-direction\s*:\s*column[^"]*width\s*:\s*56px[^"]*"[^>]*>|'
-        r'<div\b[^>]*style="[^"]*width\s*:\s*56px[^"]*flex-direction\s*:\s*column[^"]*"[^>]*>)'
-        r"(.*?)"
-        r"(</div>)",
-        flags=re.DOTALL,
-    )
-    cleaned = container_pattern.sub(_restore_in_container, cleaned)
-
-    def _restore_standalone(match: re.Match) -> str:
-        idx = int(match.group(1))
-        return _build_wrapped(svg_slots[idx])
-
-    return re.sub(r"__SVG_SLOT_(\d+)__", _restore_standalone, cleaned)
-
-def generate_comparison_bar_chart(title: str, items: list[tuple[str, int, str]]) -> str:
-    bars = ""
-    for label, pct, note in items:
-        pct = max(0, min(100, int(pct)))
-        bars += f'''
-    <div style="margin-bottom:14px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-        <span style="font-weight:bold;color:#1e293b;font-size:0.9rem;">{esc_attr(label)}</span>
-        <span style="color:#1e3a8a;font-weight:bold;font-size:0.9rem;">{pct}%</span>
-      </div>
-      <div style="height:14px;background:#e2e8f0;border-radius:7px;overflow:hidden;box-shadow:inset 0 1px 2px rgba(0,0,0,0.05);">
-        <div style="width:{pct}%;height:100%;background:linear-gradient(90deg, #1e3a8a 0%, #2563eb 100%);border-radius:7px;transition:width 0.6s ease-out;"></div>
-      </div>
-      <p style="margin:4px 0 0;font-size:0.78rem;color:#64748b;">{esc_attr(note)}</p>
-    </div>'''
-    return f'''<div class="comparison-chart" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:20px;margin:24px 0;box-shadow:0 2px 8px rgba(0,0,0,0.04);">
-  <h3 style="margin:0 0 16px;font-size:1.05rem;color:#1e3a8a;border-bottom:2px solid #e2e8f0;padding-bottom:10px;">📊 {esc_attr(title)}</h3>
-  {bars}
-</div>'''
-
-# ===================== カテゴリ判定（記事メタバー用） =====================
-def get_category_label(title: str) -> str:
-    t = title.lower()
-    if any(w in t for w in ["エージェント", "サイト", "比較", "おすすめ"]):
-        return "エージェント比較"
-    if any(w in t for w in ["年収", "給与", "相場", "手取り"]):
-        return "年収・給与相場"
-    if any(w in t for w in ["面接", "職務経歴書", "履歴書", "志望動機", "選考"]):
-        return "書類・面接対策"
-    if any(w in t for w in ["天神", "博多", "北九州", "福岡", "uターン", "iターン"]):
-        return "福岡エリア動向"
-    if any(w in t for w in ["20代", "30代", "未経験", "キャリア", "女性"]):
-        return "キャリア戦略"
-    return "転職ノウハウ"
-
-# ===================== 記事メタ情報バー生成 =====================
-def build_article_meta_bar(title: str, date_str: str, body_html: str, update_str: str = "") -> str:
-    cat = get_category_label(title)
-    text_only = re.sub(r"<[^>]+>", "", body_html)
-    text_len = len(text_only)
-    read_min = max(1, (text_len + 599) // 600)
-    update_part = f" / 更新日: {update_str}" if update_str else ""
-    return f'''<div class="article-meta-bar" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:16px;padding:12px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:0.85rem;color:#475569;">
-  <span style="background:#1e3a8a;color:#fff;padding:4px 10px;border-radius:4px;font-size:0.75rem;font-weight:bold;">{esc_attr(cat)}</span>
-  <span>公開日: {date_str}{update_part}</span>
-  <span>読了目安: 約{read_min}分</span>
-</div>'''
-
-# ===================== 監修表記 =====================
-SUPERVISOR_HTML = f'''<div class="supervisor-box" style="margin-top:8px;margin-bottom:24px;padding:12px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:0.85rem;color:#475569;line-height:1.6;">
-  <strong style="color:#1e3a8a;">監修・執筆：</strong>{esc_attr(ADMIN_NAME)}
-</div>'''
-
-# ===================== ランキング順位バッジ =====================
-RANK_BADGES = {
-    1: '<span style="background:linear-gradient(135deg,#fbbf24 0%,#f59e0b 100%);color:#fff;font-weight:bold;font-size:0.7rem;padding:2px 8px;border-radius:999px;box-shadow:0 2px 4px rgba(251,191,36,0.4);">1位</span>',
-    2: '<span style="background:linear-gradient(135deg,#94a3b8 0%,#64748b 100%);color:#fff;font-weight:bold;font-size:0.7rem;padding:2px 8px;border-radius:999px;box-shadow:0 2px 4px rgba(148,163,184,0.4);">2位</span>',
-    3: '<span style="background:linear-gradient(135deg,#d97706 0%,#b45309 100%);color:#fff;font-weight:bold;font-size:0.7rem;padding:2px 8px;border-radius:999px;box-shadow:0 2px 4px rgba(217,119,6,0.4);">3位</span>',
-}
-def get_rank_badge(idx: int) -> str:
-    if idx in RANK_BADGES:
-        return RANK_BADGES[idx]
-    return '<span style="background:#e2e8f0;color:#64748b;font-weight:bold;font-size:0.7rem;padding:2px 8px;border-radius:999px;">{idx}位</span>'.format(idx=idx)
-
-# ===================== Wikimedia Commons 画像取得（厳格フィルタ＆フォールバック） =====================
-BANNED_WORDS = [
-    "book", "scan", "vol", "manuscript", "diary", "letter",
-    "pdf", "logo", "icon", "diagram", "illustration",
-    "drawing", "sketch", "map", "chart", "graph", "document",
-    "title", "cover", "frontispiece", "engraving", "etching", "lithograph"
-]
-ALLOWED_EXTS = (".jpg", ".jpeg")
-
-def _search_wikimedia_image(query: str, ua: str, ctx) -> str | None:
-    api_url = (
-        "https://commons.wikimedia.org/w/api.php?"
-        f"action=query&list=search&srsearch={urllib.parse.quote(query)}"
-        "&srnamespace=6&srlimit=20&format=json"
-    )
-    req = urllib.request.Request(api_url, headers={"User-Agent": ua})
     try:
-        with urllib.request.urlopen(req, timeout=15, context=ctx) as res:
-            data = json.load(res)
-    except Exception:
-        return None
-
-    pages = data.get("query", {}).get("search", [])
-    if not pages:
-        return None
-
-    for page in pages:
-        title = page.get("title", "")
-        tl = title.lower()
-        if any(bw in tl for bw in BANNED_WORDS):
-            continue
-        if not tl.endswith(ALLOWED_EXTS):
-            continue
-
-        img_api = (
-            "https://commons.wikimedia.org/w/api.php?"
-            f"action=query&titles={urllib.parse.quote(title)}"
-            "&prop=imageinfo&iiprop=url|size&iiurlwidth=1200&format=json"
-        )
-        req2 = urllib.request.Request(img_api, headers={"User-Agent": ua})
-        try:
-            with urllib.request.urlopen(req2, timeout=15, context=ctx) as res2:
-                img_data = json.load(res2)
-        except Exception:
-            continue
-
-        pages_info = img_data.get("query", {}).get("pages", {})
-        for page_info in pages_info.values():
-            for ii in page_info.get("imageinfo", []):
-                url = ii.get("thumburl") or ii.get("url")
-                if not url:
-                    continue
-                if not url.lower().endswith(ALLOWED_EXTS):
-                    continue
-                try:
-                    w = int(ii.get("width", 0) or 0)
-                    h = int(ii.get("height", 0) or 0)
-                except Exception:
-                    w, h = 0, 0
-                if w >= 600 and w > h:
-                    return url
-    return None
-
-def fetch_auto_image(keyword: str) -> str | None:
-    if not BUSINESS_IMAGES:
-        return None
-    idx = sum(ord(c) for c in (keyword or "default")) % len(BUSINESS_IMAGES)
-    return BUSINESS_IMAGES[idx]
-
-def get_search_keyword(title: str) -> str:
-    t = title.lower()
-    if any(w in t for w in ["面接", "面談", "エージェント", "相談"]):
-        return "business interview office meeting"
-    if any(w in t for w in ["年収", "給与", "評価", "キャリア"]):
-        return "corporate team discussion office"
-    if any(w in t for w in ["天神", "博多", "北九州", "福岡", "オフィス"]):
-        return "modern office workplace city"
-    if any(w in t for w in ["履歴書", "職務経歴書", "書類"]):
-        return "business person laptop office"
-    return "modern office business meeting"
-
-# ===================== エージェントランキング（CTA） =====================
-def get_agent_ranking_html(is_article_page=False):
-    if not AGENTS:
+        with open(file_path, "r", encoding="utf-8") as f:
+            raw = f.read()
+    except OSError:
         return ""
-    cards = []
-    for ag in AGENTS:
-        rank = ag.get("rank", 1)
-        badge = get_rank_badge(rank)
-        name = esc_attr(ag.get("name", ""))
-        catch = esc_attr(ag.get("catch", ""))
-        area_spec = esc_attr(ag.get("area_spec", ""))
-        job_count = esc_attr(ag.get("job_count", ""))
-        strong = esc_attr(ag.get("strong", ""))
-        url = esc_attr(ag.get("url", "#"))
-        btn = esc_attr(ag.get("btn", "公式サイトで詳細を見る →"))
-        c = f'''<div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:18px;margin-bottom:16px;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
-  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
-    {badge}
-    <h4 style="margin:0;font-size:1.15rem;"><a href="{url}" target="_blank" rel="nofollow sponsored noopener" style="color:#1e3a8a;text-decoration:none;">{name}</a></h4>
-  </div>
-  <p style="margin:0 0 10px;font-size:0.9rem;color:#0f172a;font-weight:bold;">{catch}</p>
-  <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:10px 12px;font-size:0.85rem;line-height:1.6;margin-bottom:12px;">
-    <div style="color:#475569;"><strong style="color:#1e293b;">📍 対応：</strong> {area_spec}</div>
-    <div style="color:#475569;"><strong style="color:#1e293b;">💼 求人数：</strong> {job_count}</div>
-    <div style="color:#475569;"><strong style="color:#1e293b;">✨ 強み：</strong> {strong}</div>
-  </div>
-  <p style="margin:0;text-align:center;">
-    <a href="{url}" target="_blank" rel="nofollow sponsored noopener" style="display:inline-block;width:100%;box-sizing:border-box;background:#16a34a;color:#fff;text-decoration:none;font-weight:bold;font-size:0.92rem;padding:10px 16px;border-radius:6px;text-align:center;box-shadow:0 2px 4px rgba(22,163,74,0.2);">{btn}</a>
-  </p>
-</div>'''
-        cards.append(c)
-    cards_html = "\n".join(cards)
-    title_text = f"🏆 {AREA_NAME}おすすめ転職エージェント比較ランキング（PR）"
-    return f'''<div class="ad-box agent-ranking-box" style="background:#ffffff;border:2px solid #cbd5e1;border-radius:10px;padding:20px;margin:24px 0;box-shadow:0 4px 6px -1px rgba(0,0,0,0.05);">
-  <p style="margin:0 0 8px;font-size:0.75rem;color:#64748b;text-align:right;">※本ページはプロモーションが含まれています（PR）</p>
-  <h3 style="margin:0 0 14px;font-size:1.15rem;color:#1e3a8a;border-bottom:2px solid #e2e8f0;padding-bottom:10px;">{esc_attr(title_text)}</h3>
-  {cards_html}
-</div>'''
 
-# ===================== 既存記事DBロード & クリーン =====================
-for a in raw_db:
-    if a.get("repo_url") in seen_u or is_dup(a["title"]) or not is_valid_content(a["title"]):
-        if os.path.exists(f"docs/{a['path']}"):
-            os.remove(f"docs/{a['path']}")
-        continue
-    seen_u.add(a.get("repo_url", a["title"]))
-    seen_t.append(a["title"])
-    articles_db.append(a)
+    match = re.search(
+        r'<div\b[^>]*class=["\'][^"\']*\barticle-body\b[^"\']*["\'][^>]*>(.*?)</div>\s*(?:<section|<div\b[^>]*class=["\'][^"\']*\b(?:faq-section|author-policy-box|ad-box|back-link)\b)',
+        raw,
+        flags=re.DOTALL | re.IGNORECASE,
+    )
+    if match:
+        return match.group(1).strip()
 
-# 既存記事のCTAボックスを最新版で上書き（初回ロード時）
-agent_box_html = get_agent_ranking_html(is_article_page=True)
-for art in articles_db:
-    p = f"docs/{art['path']}"
-    if os.path.exists(p):
-        txt = open(p, encoding="utf-8").read()
-        s = txt.find('<div class="ad-box')
-        e = txt.find('<div class="back-link">')
-        if s != -1 and e != -1:
-            txt = txt[:s] + agent_box_html + "\n" + txt[e:]
-            open(p, "w", encoding="utf-8").write(txt)
-        elif e != -1:
-            txt = txt[:e] + agent_box_html + "\n" + txt[e:]
-            open(p, "w", encoding="utf-8").write(txt)
+    match_fallback = re.search(
+        r'<div\b[^>]*class=["\'][^"\']*\barticle-body\b[^"\']*["\'][^>]*>(.*?)</main>',
+        raw,
+        flags=re.DOTALL | re.IGNORECASE,
+    )
+    if match_fallback:
+        chunk = match_fallback.group(1)
+        last_div = chunk.rfind("</div>")
+        if last_div != -1:
+            return chunk[:last_div].strip()
+    return ""
 
-# ===================== Gemini呼び出し =====================
-def ask_gemini(prompt, max_retries=2):
-    models = ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.6-flash"]
-    for attempt in range(max_retries):
-        hit_429 = False
-        for m in models:
-            try:
-                r = client.models.generate_content(model=m, contents=prompt)
-                text = (r.text or "").strip() if r else ""
-                if text:
-                    return text
-            except Exception as e:
-                err_str = str(e)
-                if "429" in err_str or "RESOURCE_EXHAUSTED" in err_str:
-                    hit_429 = True
-        if attempt < max_retries - 1:
-            time.sleep(15 * (attempt + 1) if hit_429 else 3)
-    raise RuntimeError("AI生成エラー")
 
-# ===================== 記事実用スコア（役立ち度pt代替・内部用） =====================
-def calc_practical_score(title, body):
-    text = (title + body).lower()
-    h3_cnt = body.count("<h3>")
-    ul_cnt = body.count("<ul>")
-    tag_cnt = sum(1 for w in TAGS_LIST if w.lower() in text)
-    area_cnt = text.count(AREA_NAME.lower()[:2])
-    len_score = min(15, len(body) // 300)
-    raw = 60 + min(10, h3_cnt * 2) + min(10, ul_cnt * 3) + min(8, tag_cnt * 2) + min(6, area_cnt) + len_score
-    return max(70, min(98, raw))
-
-# ===================== ランキング用キー =====================
-JST = datetime.timezone(datetime.timedelta(hours=9))
-now_jst = datetime.datetime.now(JST)
-today = now_jst.strftime("%Y-%m-%d")
-today_str = today
-
-recent_blob = " ".join([(a.get("title") or "") for a in articles_db[:4]]).lower()
-trend_keywords = [w.lower() for w in TAGS_LIST] + ["福岡", "天神", "博多", "北九州", "転職", "年収", "エージェント"]
-
-def rank_key(art):
+def _extract_title_from_existing_html(file_path: str) -> str:
+    """既存HTMLファイルから <h1> のテキストを抽出する。"""
+    if not file_path or not os.path.exists(file_path):
+        return ""
     try:
-        dt = datetime.datetime.strptime(art.get("date", "2026-01-01"), "%Y-%m-%d").replace(tzinfo=JST)
-        days = max(0, (now_jst - dt).days)
-    except Exception:
-        days = 30
-    freshness_penalty = min(15, days * 0.4)
-    t_low = (art.get("title") or "").lower()
-    trend_boost = min(6, sum(2 for w in trend_keywords if w in t_low))
-    utility_boost = min(4, sum(2 for w in ["完全ガイド", "徹底比較", "コツ", "対策", "実践", "失敗", "成功", "年収相場"] if w in t_low))
-    seed_src = f"{art.get('title', '')}:{today_str}".encode("utf-8")
-    daily_jitter = (int(hashlib.md5(seed_src).hexdigest()[:8], 16) % 100) / 100.0
-    base_stars = art.get("stars")
-    stars_val = base_stars if isinstance(base_stars, (int, float)) and not isinstance(base_stars, bool) else 70
-    return stars_val - freshness_penalty + trend_boost + utility_boost + daily_jitter
+        with open(file_path, "r", encoding="utf-8") as f:
+            raw = f.read()
+    except OSError:
+        return ""
 
-# ===================== 2大用語辞典生成 =====================
-def build_dict(db_file, html_file, page_title, role_desc, init_data, other_file, other_title):
-    raw_db_dict = json.load(open(db_file, encoding="utf-8")) if os.path.exists(db_file) else init_data
-    db = []
-    known = set()
+    match = re.search(r"<h1\b[^>]*>(.*?)</h1>", raw, flags=re.DOTALL | re.IGNORECASE)
+    if not match:
+        return ""
+    text = re.sub(r"<[^>]+>", "", match.group(1))
+    return html_lib.unescape(text).strip()
 
-    for x in raw_db_dict:
-        term = str(x.get("term", "")).strip()
-        cat = str(x.get("cat", "用語")).strip()
-        kw = str(x.get("kw", term)).strip() or term
-        desc = str(x.get("desc", "")).strip()
-        if not term or not is_valid_content(f"{term} {cat} {kw} {desc}"):
+
+def _extract_faq_items(article: dict[str, Any]) -> list[dict[str, str]] | None:
+    raw_faq = article.get("faq")
+    if not isinstance(raw_faq, list):
+        return None
+    items: list[dict[str, str]] = []
+    for entry in raw_faq:
+        if not isinstance(entry, dict):
             continue
-        tl = term.lower()
-        if tl in known or any(difflib.SequenceMatcher(None, tl, k).ratio() > 0.85 for k in known):
-            continue
-        db.append({"term": term, "cat": cat, "kw": kw, "desc": desc})
-        known.add(tl)
+        q = str(entry.get("question") or entry.get("q") or "").strip()
+        a = str(entry.get("answer") or entry.get("a") or "").strip()
+        if q and a:
+            items.append({"q": q, "a": a})
+    return items or None
 
-    for art in articles_db[:2]:
-        try:
-            raw = ask_gemini(
-                f"{role_desc}の中から{AREA_NAME}の求職者に役立つ用語を1つ選びJSONのみ出力(```不要)。既存({','.join(list(known)[:25])})除外。"
-                f'形式:{{"term":"用語","cat":"分類","kw":"検索語","desc":"80文字程度のわかりやすい解説"}}\n記事タイトル:{art["title"]}'
+
+def _get_article_body_html(article: dict[str, Any], out_path: str) -> str:
+    for key in ("body_html", "body", "content", "html"):
+        val = article.get(key)
+        if isinstance(val, str) and val.strip():
+            return val.strip()
+    return _extract_body_from_existing_html(out_path)
+
+
+def _update_dictionaries(context_title: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """2大用語辞典DBを読み込み、合計1〜2語を重複除外して追加保存する。"""
+    dict_1_items, dict_2_items = load_all_dicts()
+
+    existing_1 = [str(x.get("term") or "") for x in dict_1_items if isinstance(x, dict)]
+    added_1 = generate_dict_term("dict_1", existing_1, count=1, context_title=context_title)
+    if added_1:
+        dict_1_items.extend(added_1)
+        save_dict_db(dict_1_items, dict_key="dict_1")
+
+    existing_2 = [str(x.get("term") or "") for x in dict_2_items if isinstance(x, dict)]
+    added_2 = generate_dict_term("dict_2", existing_2, count=1, context_title=context_title)
+    if added_2:
+        dict_2_items.extend(added_2)
+        save_dict_db(dict_2_items, dict_key="dict_2")
+
+    return dict_1_items, dict_2_items
+
+
+def _render_all_article_pages(articles: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """
+    articles_db.json に記録された元の date / path を絶対に変更せず、
+    全記事HTMLを書き出す。manual_edit: true の記事は本文・タイトルを保持し外枠のみ更新する。
+    """
+    deduped = deduplicate_articles(articles)
+    updated_records: list[dict[str, Any]] = []
+
+    for art in deduped:
+        record = dict(art)
+        rel_path = _normalize_rel_path(str(record.get("path") or ""))
+        if not rel_path:
+            continue
+        record["path"] = rel_path
+        out_file = _resolve_doc_file_path(rel_path)
+
+        date_str = str(record.get("date") or _jst_today_str()).strip()
+        record["date"] = date_str
+        update_str = str(record.get("updated_at") or record.get("update_date") or "").strip()
+
+        if is_manually_edited(record):
+            preserved_title = _extract_title_from_existing_html(out_file) or str(record.get("title") or "").strip()
+            preserved_body = _extract_body_from_existing_html(out_file) or _get_article_body_html(record, out_file)
+            record["title"] = preserved_title
+            if preserved_body:
+                record["body_html"] = preserved_body
+            page_html = build_article_page(
+                title=preserved_title,
+                body_html=preserved_body,
+                date_str=date_str,
+                rel_path=rel_path,
+                db=deduped,
+                meta_desc=str(record.get("meta_description") or record.get("desc") or ""),
+                update_str=update_str,
+                faq_items=_extract_faq_items(record),
             )
-            cleaned = raw.replace("```json", "").replace("```", "").strip()
-            item = json.loads(cleaned)
-            term = str(item.get("term", "")).strip()
-            cat = str(item.get("cat", "用語")).strip()
-            kw = str(item.get("kw", term)).strip() or term
-            desc = str(item.get("desc", "")).strip()
-            if term and is_valid_content(f"{term} {cat} {kw} {desc}"):
-                tl = term.lower()
-                if tl not in known and not any(difflib.SequenceMatcher(None, tl, k).ratio() > 0.85 for k in known):
-                    db.append({"term": term, "cat": cat, "kw": kw, "desc": desc})
-                    known.add(tl)
-        except Exception:
-            pass
-
-    json.dump(db, open(db_file, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
-
-    c_html = "".join([
-        f'<div class="g-card" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,0.05);">'
-        f'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">'
-        f'<a href="index.html?q={quote(x["kw"])}" style="color:#1e3a8a;font-weight:bold;text-decoration:none;font-size:1.02rem;" title="「{esc_attr(x["kw"])}」の記事を検索">{esc_attr(x["term"])}</a>'
-        f'<span style="background:#f1f5f9;color:#475569;font-size:0.75rem;padding:2px 8px;border-radius:10px;border:1px solid #cbd5e1;">{esc_attr(x["cat"])}</span>'
-        f'</div>'
-        f'<p style="margin:0 0 8px;color:#334155;font-size:0.9rem;">{esc_attr(x["desc"])}</p>'
-        f'<a href="index.html?q={quote(x["kw"])}" style="font-size:0.82rem;color:#2563eb;text-decoration:none;font-weight:bold;">🔍 「{esc_attr(x["kw"])}」の関連記事を見る →</a>'
-        f'</div>'
-        for x in reversed(db)
-    ])
-
-    search_box_html = (
-        '<div style="margin-bottom:16px;">'
-        '<input id="gq" type="text" placeholder="用語・解説・カテゴリで絞り込み..." '
-        'style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:6px;border:1px solid #cbd5e1;background:#ffffff;color:#1e293b;font-size:0.95rem;">'
-        f'<a id="olink" href="{esc_attr(other_file)}" style="display:none;margin-top:8px;font-size:0.85rem;color:#2563eb;text-decoration:none;font-weight:bold;"></a>'
-        '</div>'
-    )
-
-    tabs = (
-        f'<div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">'
-        f'<span style="background:#1e3a8a;color:#fff;padding:6px 12px;border-radius:6px;font-size:0.85rem;font-weight:bold;">表示中: {esc_attr(page_title)}</span>'
-        f'<a href="{esc_attr(other_file)}" style="background:#ffffff;color:#2563eb;border:1px solid #cbd5e1;padding:6px 12px;border-radius:6px;font-size:0.85rem;text-decoration:none;font-weight:bold;">⇄ {esc_attr(other_title)}へ切替</a>'
-        f'</div>'
-    )
-
-    s_end = "</script>"
-    d_js = (
-        f'<script>'
-        f'const gq=document.getElementById("gq"),ol=document.getElementById("olink");'
-        f'function df(){{const v=(gq?gq.value:"").toLowerCase().trim();'
-        f'document.querySelectorAll(".g-card").forEach(c=>c.style.display=!v||c.innerText.toLowerCase().includes(v)?"":"none");'
-        f'if(ol){{ol.style.display=v?"block":"none";'
-        f'ol.href="{esc_attr(other_file)}?q="+encodeURIComponent(gq?gq.value:"");'
-        f'ol.textContent="🔍 {esc_attr(other_title)} で「"+(gq?gq.value:"")+"」を検索する →"}}}}'
-        f'if(gq){{gq.oninput=df;}}'
-        f'const p=new URLSearchParams(location.search).get("q");'
-        f'if(p&&gq){{gq.value=p;df()}}'
-        f'{s_end}'
-    )
-
-    sl = "/"
-    og_d = build_ogp_tags(page_title, role_desc, html_file, False)
-    h = (
-        f'<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8">'
-        f'<meta name="viewport" content="width=device-width, initial-scale=1.0">'
-        f'<title>{esc_attr(page_title)} | {esc_attr(SITE_NAME)}</title>{og_d}'
-        f'{SVG_FAVICON}<link rel="stylesheet" href="style.css"></head>'
-        f'<body><header><div class="container"><a href="index.html" class="logo">{esc_attr(SITE_LOGO)}</a></div></header>'
-        f'<main class="container" style="margin-top:24px;line-height:1.85;letter-spacing:0.04em;"><h1 style="color:#1e3a8a;margin-bottom:10px;">{esc_attr(page_title)}</h1><p style="color:#475569;margin-bottom:20px;">{esc_attr(role_desc)}</p>{tabs}{search_box_html}{c_html}</main>'
-        f'<footer><div class="container">© 2026 {esc_attr(SITE_NAME)} | <a href="privacy.html" style="color:#94a3b8;">プライバシーポリシー・運営者情報</a></div></footer>{d_js}</body></html>'
-    )
-    open(f"docs/{html_file}", "w", encoding="utf-8").write(h)
-    return db
-
-# ===================== 【改修5】過去記事一括リビルド =====================
-def rebuild_existing_articles():
-    """docs/articles/ 内の既存HTMLを最新テンプレート・デザイン・画像で再生成"""
-    global owner_slug, repo_slug
-    if not owner_slug:
-        owner_slug = SITE_URL.split("//")[-1].split(".")[0] if "github.io" in SITE_URL else "owner"
-    if not repo_slug:
-        repo_slug = SITE_URL.split("github.io/")[-1].strip("/") if "github.io" in SITE_URL else "fukuoka-career"
-
-    sl = "/"
-    articles_dir = "docs/articles"
-    if not os.path.exists(articles_dir):
-        return
-
-    for fname in os.listdir(articles_dir):
-        if not fname.endswith(".html"):
-            continue
-        fpath = os.path.join(articles_dir, fname)
-        try:
-            with open(fpath, "r", encoding="utf-8") as f:
-                html_content = f.read()
-        except Exception:
-            continue
-
-        # タイトル抽出
-        title_match = re.search(r"<title>([^<]+)\s*\|\s*[^<]+</title>", html_content)
-        if not title_match:
-            title_match = re.search(r"<h1[^>]*>([^<]+)</h1>", html_content)
-        title = title_match.group(1).strip() if title_match else fname.replace(".html", "")
-
-        # 日付抽出
-        date_match = re.search(r'公開日[:：]\s*(\d{4}[-.\/]\d{2}[-.\/]\d{2})', html_content)
-        if not date_match:
-            date_match = re.search(r'(\d{4}-\d{2}-\d{2})', fname)
-        date_str = date_match.group(1).replace(".", "-").replace("/", "-") if date_match else today
-
-        # 本文抽出（main タグ内または article-content 内）
-        body_match = re.search(r'<main[^>]*class="article-content"[^>]*>(.*?)</main>', html_content, re.DOTALL)
-        if not body_match:
-            body_match = re.search(r'<div[^>]*class="article-content"[^>]*>(.*?)</div>\s*</div>\s*</div>', html_content, re.DOTALL)
-        body = body_match.group(1).strip() if body_match else ""
-
-        # 古いメタバー・役立ち度・監修表記（重複防止）・アイキャッチ・重複タイトルバナーを除去
-        body = re.sub(r'<div class="article-meta-bar"[^>]*>.*?</div>', '', body, flags=re.DOTALL)
-        body = re.sub(r'<div class="supervisor-box"[^>]*>.*?</div>', '', body, flags=re.DOTALL)
-        body = re.sub(r'<div[^>]*>[^<]*<strong[^>]*>\s*監修・執筆[：:]\s*</strong>.*?</div>', '', body, flags=re.DOTALL)
-        body = re.sub(r'<div class="meta"[^>]*>.*?役立ち度.*?</div>', '', body, flags=re.DOTALL)
-        body = re.sub(r'🔥\s*役立ち度\s*\d+pt', '', body)
-        body = re.sub(r'<div[^>]*style="[^"]*background:#1e3a8a[^"]*"[^>]*>.*?</div>', '', body, flags=re.DOTALL)
-        body = re.sub(r'<svg[^>]*viewBox="0 0 800 420"[^>]*>.*?</svg>', '', body, flags=re.DOTALL)
-        body = re.sub(r'<h1[^>]*>.*?</h1>', '', body, count=1)
-        body = ensure_dialogue_labels(body)
-
-        # 画像差し替え：古い画像タグを削除、新しいビジネス写真を最初のh2前に挿入
-        body = re.sub(r'<div[^>]*style="[^"]*margin:20px 0 28px[^"]*"[^>]*>.*?</div>', '', body, flags=re.DOTALL)
-        body = re.sub(r'<figure[^>]*>.*?Wikimedia Commons.*?</figure>', '', body, flags=re.DOTALL)
-
-        search_kw = get_search_keyword(title)
-        photo_url = fetch_auto_image(search_kw)
-        if photo_url:
-            photo_html = f'''<div style="margin:20px 0 28px 0;text-align:center;">
-  <figure style="margin:0;">
-    <img src="{esc_attr(photo_url)}" alt="{esc_attr(title)}" loading="lazy"
-         style="width:100%;max-width:800px;height:auto;max-height:340px;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,0.08);background:#f8fafc;object-fit:cover;aspect-ratio:16/9;">
-    <figcaption style="margin-top:8px;font-size:0.82rem;color:#64748b;text-align:center;">
-      画像出典: <a href="[https://commons.wikimedia.org/](https://commons.wikimedia.org/)" target="_blank" rel="noopener noreferrer" style="color:#2563eb;text-decoration:underline;">Wikimedia Commons</a>（{esc_attr(search_kw)}）
-    </figcaption>
-  </figure>
-</div>'''
         else:
-            photo_html = f'''<div style="margin:20px 0 28px 0;text-align:center;">
-  <svg xmlns="[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)" viewBox="0 0 800 450" width="100%" height="auto" style="border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,0.08);background:#f8fafc;">
-    <rect width="800" height="450" fill="#e2e8f0"/>
-    <text x="400" y="210" fill="#475569" font-family="system-ui, sans-serif" font-size="22" font-weight="600" text-anchor="middle">{esc_attr(SITE_NAME)}</text>
-    <text x="400" y="245" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="14" text-anchor="middle">ビジネス・オフィス イメージ</text>
-  </svg>
-  <figcaption style="margin-top:8px;font-size:0.82rem;color:#64748b;text-align:center;">
-    画像出典: <a href="[https://commons.wikimedia.org/](https://commons.wikimedia.org/)" target="_blank" rel="noopener noreferrer" style="color:#2563eb;text-decoration:underline;">Wikimedia Commons</a>（プレースホルダー）
-  </figcaption>
-</div>'''
+            title = str(record.get("title") or "").strip()
+            body_html = _get_article_body_html(record, out_file)
+            page_html = build_article_page(
+                title=title,
+                body_html=body_html,
+                date_str=date_str,
+                rel_path=rel_path,
+                db=deduped,
+                meta_desc=str(record.get("meta_description") or record.get("desc") or ""),
+                update_str=update_str,
+                faq_items=_extract_faq_items(record),
+            )
 
-        h2_pos = body.find("<h2>")
-        if h2_pos != -1:
-            insert_pos = body.find(">", h2_pos) + 1
-            body = body[:insert_pos] + photo_html + body[insert_pos:]
-        elif body and not body.startswith("<h2"):
-            body = photo_html + body
+        _atomic_write_text(out_file, page_html)
+        updated_records.append(record)
 
-        stars = calc_practical_score(title, body)
+    return updated_records
 
-        ad_block = get_agent_ranking_html(is_article_page=True)
-        notice_html = f'<div style="background:#ffffff;border-left:4px solid #d97706;border:1px solid #e2e8f0;padding:12px 16px;margin:20px 0;font-size:0.84rem;color:#475569;line-height:1.6;box-shadow:0 1px 2px rgba(0,0,0,0.03);"><strong>※ 免責・注意事項：</strong>本記事は{AREA_NAME}の公開統計・求人動向をもとに構成した参考情報です。各転職エージェントの求人状況やサポート内容は時期により変動するため、最新情報は必ず各公式サイトをご確認ください。</div>'
 
-        rel_art = get_related_html(title, f"articles/{fname}", articles_db, ".." + sl)
-        giscus_html = f'<div style="margin-top:32px;padding-top:20px;border-top:1px solid #e2e8f0;"><h3 style="font-size:1.1rem;margin-bottom:14px;color:#1e3a8a;">💬 キャリア相談・質問コメント</h3><script src="[https://utteranc.es](https://utteranc.es){sl}client.js" repo="{owner_slug}{sl}{repo_slug}" issue-term="pathname" theme="github-light" crossorigin="anonymous" async></script></div>'
+def _build_sitemap_xml(articles: list[dict[str, Any]], fallback_date: str) -> str:
+    base = SITE_URL.rstrip("/") + "/"
+    d1_file = _normalize_rel_path(str(DICT_1.get("html_file") or "glossary.html"))
+    d2_file = _normalize_rel_path(str(DICT_2.get("html_file") or "ai-dict.html"))
 
-        top5_rebuild = sorted(articles_db, key=rank_key, reverse=True)[:5]
-        art_rank_html = "".join([
-            f'<li style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #e2e8f0;">'
-            f'{get_rank_badge(idx)}'
-            f'<a href="..{sl}{a["path"]}" style="color:#1e293b;text-decoration:none;font-size:0.88rem;font-weight:bold;display:block;margin-top:4px;">{esc_attr(a["title"])}</a>'
-            f'</li>'
-            for idx, a in enumerate(top5_rebuild, 1)
-        ])
+    entries: list[tuple[str, str, str]] = [
+        (urljoin(base, "index.html"), fallback_date, "daily"),
+        (urljoin(base, d1_file), fallback_date, "weekly"),
+        (urljoin(base, d2_file), fallback_date, "weekly"),
+        (urljoin(base, "privacy.html"), fallback_date, "monthly"),
+    ]
 
-        art_sidebar_html = f'''<aside class="sidebar" style="width:310px;flex-shrink:0;">
-  <div class="widget" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;padding:20px;margin-bottom:20px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
-    <img src="..{sl}logo.png" alt="{esc_attr(SITE_NAME)}" style="width:84px;height:84px;border-radius:50%;border:2px solid #2563eb;object-fit:cover;margin-bottom:10px;">
-    <h3 style="margin:0 0 4px;font-size:1.1rem;color:#1e3a8a;">{esc_attr(SITE_NAME)}</h3>
-    <p style="margin:0 0 10px;font-size:0.8rem;color:#2563eb;font-weight:bold;">運営：{esc_attr(ADMIN_NAME)}</p>
-    <p style="font-size:0.84rem;color:#475569;line-height:1.6;margin:0 0 14px;text-align:left;">{esc_attr(ADMIN_BIO)}</p>
-    <a href="..{sl}{DICT_1['html_file']}" style="display:block;background:#2563eb;color:#fff;text-decoration:none;padding:10px;border-radius:6px;font-weight:bold;font-size:0.88rem;margin-bottom:8px;">{esc_attr(DICT_1['title'])}</a>
-    <a href="..{sl}{DICT_2['html_file']}" style="display:block;background:#16a34a;color:#fff;text-decoration:none;padding:10px;border-radius:6px;font-weight:bold;font-size:0.88rem;">{esc_attr(DICT_2['title'])}</a>
-  </div>
-  <div class="widget" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;padding:20px;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
-    <h3 style="margin:0 0 14px;font-size:1.05rem;color:#1e3a8a;border-bottom:2px solid #e2e8f0;padding-bottom:8px;">🏆 人気記事ランキング TOP5</h3>
-    <ul style="list-style:none;padding:0;margin:0;">{art_rank_html}</ul>
-  </div>
-</aside>'''
-
-        h_head = f'<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>{esc_attr(title)} | {esc_attr(SITE_NAME)}</title>{SVG_FAVICON}<link rel="stylesheet" href="..{sl}style.css"></head>'
-        og_art = build_ogp_tags(title, f"{AREA_NAME}の転職ノウハウ・年収相場・エージェント解説：{title}", f"articles/{fname}", True)
-        ld_art = build_json_ld(title, date_str, f"{SITE_URL}{sl}articles/{fname}")
-        h_head = h_head[:-7] + og_art + ld_art + h_head[-7:]
-
-        idx_lnk = ".." + sl + "index.html"
-
-        h_body = f'''<body><header><div class="container"><a href="{idx_lnk}" class="logo">{esc_attr(SITE_LOGO)}</a></div></header>
-<div class="container" style="display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap;margin-top:24px;">
-<main class="article-content" style="flex:1;min-width:300px;line-height:1.85;letter-spacing:0.04em;">
-{build_article_meta_bar(title, date_str, body)}
-<h1 style="color:#1e3a8a;font-size:1.8rem;margin-bottom:14px;line-height:1.3;">{esc_attr(title)}</h1>
-{SUPERVISOR_HTML}'''
-
-        body = body.replace('<p>', '<p style="margin-bottom:20px;line-height:1.85;letter-spacing:0.04em;">')
-        body = body.replace('<h2>', '<h2 style="margin-top:44px;margin-bottom:16px;line-height:1.4;letter-spacing:0.02em;">')
-        body = body.replace('<h3>', '<h3 style="margin-top:32px;margin-bottom:12px;line-height:1.4;letter-spacing:0.02em;">')
-        body = body.replace('<ul>', '<ul style="margin-bottom:20px;line-height:1.85;letter-spacing:0.04em;">')
-        body = body.replace('<ol>', '<ol style="margin-bottom:20px;line-height:1.85;letter-spacing:0.04em;">')
-        body = body.replace('<blockquote>', '<blockquote style="margin:24px 0;padding:16px 20px;background:#f8fafc;border-left:4px solid #2563eb;border-radius:0 8px 8px 0;line-height:1.85;letter-spacing:0.04em;">')
-
-        h_body += f'{body}{ad_block}{notice_html}'
-        h_body = h_body.replace(notice_html, rel_art + notice_html, 1)
-        h_body += f'<div class="back-link" style="margin:24px 0;"><a href="{idx_lnk}" style="color:#2563eb;text-decoration:none;font-weight:bold;">← 転職ノウハウ・記事一覧へ戻る</a></div>'
-        h_body += giscus_html
-        h_body += '</main>'
-        h_body += art_sidebar_html
-        h_body += '</div>'
-
-        html_out = h_head + h_body + f'<footer><div class="container">© 2026 {esc_attr(SITE_NAME)}</div></footer></body></html>'
-
-        with open(fpath, "w", encoding="utf-8") as f:
-            f.write(html_out)
-
-        for art in articles_db:
-            if art["path"] == f"articles/{fname}":
-                art["title"] = title
-                art["date"] = date_str
-                art["stars"] = stars
-                break
-
-    json.dump(articles_db, open(DB_FILE, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
-    print(f"[Rebuild] {len([f for f in os.listdir(articles_dir) if f.endswith('.html')])} articles rebuilt.")
-
-# ===================== メイン実行関数 =====================
-def main():
-    """新規記事生成 → 辞典更新 → トップ/プライバシー/サイトマップ生成 → 既存記事リビルド の順で実行"""
-    global articles_db, seen_t, seen_u, owner_slug, repo_slug
-
-    if not owner_slug:
-        owner_slug = SITE_URL.split("//")[-1].split(".")[0] if "github.io" in SITE_URL else "owner"
-    if not repo_slug:
-        repo_slug = SITE_URL.split("github.io/")[-1].strip("/") if "github.io" in SITE_URL else "fukuoka-career"
-
-    # --------------------------------------------------
-    # 1. 新規記事の生成（2本）
-    # --------------------------------------------------
-    def get_topics():
-        items = []
-        past = "\n".join(seen_t[:40]) if seen_t else "なし"
-        prompt = (
-            f"{AREA_NAME}（天神・博多・北九州）の転職市場・年収相場・キャリア支援に精通した編集者として、"
-            f"福岡の求職者が実際に検索して役立つ記事テーマを4個考案してください。\n"
-            f"【条件】プログラミングや自動化ツール、架空の特定企業求人は作らず、リアルな転職ノウハウ・年収相場・おすすめ転職エージェント解説記事のテーマにすること。\n"
-            f"1行1テーマのみ出力（番号不要・解説不要）。\n既存テーマ:\n{past}"
-        )
-        ideas = ask_gemini(prompt)
-        for line in ideas.split("\n"):
-            t = line.strip().lstrip("-・0123456789. ")
-            if t and not is_dup(t) and is_valid_content(t):
-                kw = " ".join([w for w in TAGS_LIST if w.lower() in t.lower()]) or AREA_NAME
-                items.append({
-                    "name": t,
-                    "desc": f"{AREA_NAME}の転職ノウハウ・年収相場・エージェント解説：{t}",
-                    "url": f"index.html?q={quote(kw)}",
-                    "stars": 80
-                })
-                seen_t.append(t)
-            if len(items) >= 2:
-                break
-        return items[:2]
-
-    for repo in get_topics():
-        p_txt = f"あなたは{SITE_NAME}のシニアキャリアアドバイザー兼編集者です。福岡（天神・博多・北九州）の求職者向けのリアルな転職ノウハウ・年収相場・おすすめ転職エージェント解説記事を執筆してください。\n"
-        p_txt += f"テーマ: {repo['name']}\n対象領域: {AREA_NAME}\n"
-        p_txt += "1行目に検索キーワード入り日本語タイトルのみ(<h2>不要)。2行目以降にHTMLタグ(<h2><h3><p><ul><li><blockquote><div>)のみで本文出力(<html><body>```不要)。\n"
-        p_txt += "【厳守ルール】\n"
-        p_txt += "1. 福岡（天神・博多・北九州）の求人動向・年収相場・地場企業の特徴・選考対策など、求職者にとって具体的で実践的な解説にすること。\n"
-        p_txt += "2. プログラミングコードや自動化ツールの解説は一切含めないこと。\n"
-        p_txt += "3. 架空の特定企業案件・求人票は作成しないこと。\n"
-        p_txt += "4. 読者が視覚的に理解できるよう、本文中の適切な箇所に以下のカスタムUIパーツを必ずHTML形式（インラインCSS）で自然に挿入してください：\n"
-        p_txt += "   (A) CSS図解ステップボックス（転職成功までの3ステップを番号付きカード＋矢印デザインで表現）\n"
-        p_txt += "   (B) 編集部アドバイス吹き出しUI\n"
-        p_txt += "   (C) メリット・デメリット比較表（白背景・薄グレー枠線）\n"
-        p_txt += "   (D) 人物イラスト付き会話吹き出しUI（必ず1〜2回挿入）：\n"
-        p_txt += "       - 左側：悩む求職者（薄グレー吹き出し・SVGアイコン＝丸顔・困り眉）\n"
-        p_txt += f"       - 右側：{SITE_NAME}アドバイザー（スーツ・薄青枠吹き出し・SVGアイコン＝ネクタイ・自信の笑顔）\n"
-        p_txt += "       会話例：「求職者：福岡で年収を上げながら転職するコツが分かりません」「アドバイザー：天神・博多の成長企業や非公開求人を扱う転職エージェントを複数併用し、自分の市場価値を客観的に把握するのが近道です」\n"
-        p_txt += "   (E) 横棒グラフ風ビジュアルバー比較チャート（必ず1箇所挿入・年収水準や求人倍率、選考通過率等をCSS幅バー＋数値で視覚化）\n"
-        p_txt += "5. 見出しや表のタイトルに `(A)` `(B)` `(C)` `(D)` `(E)` などの記号を絶対に含めないこと。\n"
-        p_txt += "6. 「監修・執筆：」のブロックはテンプレート側で自動挿入されるため、本文中には書かないこと。\n"
-        p_txt += "構成:\n"
-        p_txt += "<h2>① 福岡（天神・博多・北九州）の最新転職市場と課題</h2>\n"
-        p_txt += "<h2>② 年収相場とキャリアアップのポイント</h2>\n"
-        p_txt += "<h2>③ 失敗しない転職エージェントの選び方・活用手順</h2>\n"
-        p_txt += "<h2>④ 書類選考・面接を突破するコツ</h2>\n"
-        p_txt += "<h2>⑤ まとめと次のアクション</h2>\n"
-        p_txt += "最後に <h2>📚 参考情報・求職者へのアドバイス</h2> を作り、実務者視点のアドバイスを<blockquote>でまとめてください。"
-
-        raw = ask_gemini(p_txt)
-
-        t_line, _, body = raw.partition("\n")
-        title = t_line.replace("#", "").strip()
-        body = body.replace("```html", "").replace("```", "").strip()
-
-        if not is_valid_content(title + body) or "<h2>" not in body:
+    seen_locs = {loc for loc, _, _ in entries}
+    for art in deduplicate_articles(articles):
+        rel_path = _normalize_rel_path(str(art.get("path") or ""))
+        if not rel_path:
             continue
-        body = ensure_dialogue_labels(body)
-        search_kw = get_search_keyword(title)
-        photo_url = fetch_auto_image(search_kw)
+        loc = urljoin(base, rel_path)
+        if loc in seen_locs:
+            continue
+        seen_locs.add(loc)
+        lastmod = str(art.get("updated_at") or art.get("date") or fallback_date).strip()
+        entries.append((loc, lastmod, "weekly"))
 
-        if photo_url:
-            photo_html = f'''<div style="margin:20px 0 28px 0;text-align:center;">
-  <figure style="margin:0;">
-    <img src="{esc_attr(photo_url)}" alt="{esc_attr(title)}" loading="lazy"
-         style="width:100%;max-width:800px;height:auto;max-height:340px;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,0.08);background:#f8fafc;object-fit:cover;aspect-ratio:16/9;">
-    <figcaption style="margin-top:8px;font-size:0.82rem;color:#64748b;text-align:center;">
-      画像出典: <a href="https://commons.wikimedia.org/" target="_blank" rel="noopener noreferrer" style="color:#2563eb;text-decoration:underline;">Wikimedia Commons</a>（{esc_attr(search_kw)}）
-    </figcaption>
-  </figure>
-</div>'''
-        else:
-            photo_html = f'''<div style="margin:20px 0 28px 0;text-align:center;">
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="100%" height="auto" style="border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,0.08);background:#f8fafc;">
-    <rect width="800" height="450" fill="#e2e8f0"/>
-    <text x="400" y="210" fill="#475569" font-family="system-ui, sans-serif" font-size="22" font-weight="600" text-anchor="middle">{esc_attr(SITE_NAME)}</text>
-    <text x="400" y="245" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="14" text-anchor="middle">ビジネス・オフィス イメージ</text>
-  </svg>
-  <figcaption style="margin-top:8px;font-size:0.82rem;color:#64748b;text-align:center;">
-    画像出典: <a href="https://commons.wikimedia.org/" target="_blank" rel="noopener noreferrer" style="color:#2563eb;text-decoration:underline;">Wikimedia Commons</a>（プレースホルダー）
-  </figcaption>
-</div>'''
-
-        h2_pos = body.find("<h2>")
-        if h2_pos != -1:
-            insert_pos = body.find(">", h2_pos) + 1
-            body = body[:insert_pos] + photo_html + body[insert_pos:]
-
-        fname = f"articles/{today}-{len(articles_db)+1}.html"
-        ad_block = get_agent_ranking_html(is_article_page=True)
-        notice_html = f'<div style="background:#ffffff;border-left:4px solid #d97706;border:1px solid #e2e8f0;padding:12px 16px;margin:20px 0;font-size:0.84rem;color:#475569;line-height:1.6;box-shadow:0 1px 2px rgba(0,0,0,0.03);"><strong>※ 免責・注意事項：</strong>本記事は{AREA_NAME}の公開統計・求人動向をもとに構成した参考情報です。各転職エージェントの求人状況やサポート内容は時期により変動するため、最新情報は必ず各公式サイトをご確認ください。</div>'
-
-        sl = "/"
-        h_head = f'<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>{esc_attr(title)} | {esc_attr(SITE_NAME)}</title>{SVG_FAVICON}<link rel="stylesheet" href="..{sl}style.css"></head>'
-        og_art = build_ogp_tags(title, repo["desc"], fname, True)
-        ld_art = build_json_ld(title, today, f"{SITE_URL}{sl}{fname}")
-        h_head = h_head[:-7] + og_art + ld_art + h_head[-7:]
-
-        idx_lnk = ".." + sl + "index.html"
-        repo["stars"] = calc_practical_score(title, body)
-
-        h_body = f'''<body><header><div class="container"><a href="{idx_lnk}" class="logo">{esc_attr(SITE_LOGO)}</a></div></header>
-<div class="container" style="display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap;margin-top:24px;">
-<main class="article-content" style="flex:1;min-width:300px;line-height:1.85;letter-spacing:0.04em;">
-{build_article_meta_bar(title, today, body)}
-<h1 style="color:#1e3a8a;font-size:1.8rem;margin-bottom:14px;line-height:1.3;">{esc_attr(title)}</h1>
-{SUPERVISOR_HTML}'''
-
-        body = body.replace('<p>', '<p style="margin-bottom:20px;line-height:1.85;letter-spacing:0.04em;">')
-        body = body.replace('<h2>', '<h2 style="margin-top:44px;margin-bottom:16px;line-height:1.4;letter-spacing:0.02em;">')
-        body = body.replace('<h3>', '<h3 style="margin-top:32px;margin-bottom:12px;line-height:1.4;letter-spacing:0.02em;">')
-        body = body.replace('<ul>', '<ul style="margin-bottom:20px;line-height:1.85;letter-spacing:0.04em;">')
-        body = body.replace('<ol>', '<ol style="margin-bottom:20px;line-height:1.85;letter-spacing:0.04em;">')
-        body = body.replace('<blockquote>', '<blockquote style="margin:24px 0;padding:16px 20px;background:#f8fafc;border-left:4px solid #2563eb;border-radius:0 8px 8px 0;line-height:1.85;letter-spacing:0.04em;">')
-
-        h_body += f'{body}{ad_block}{notice_html}'
-
-        rel_art = get_related_html(title, fname, articles_db, ".." + sl)
-        h_body = h_body.replace(notice_html, rel_art + notice_html, 1)
-
-        h_body += f'<div class="back-link" style="margin:24px 0;"><a href="{idx_lnk}" style="color:#2563eb;text-decoration:none;font-weight:bold;">← 転職ノウハウ・記事一覧へ戻る</a></div>'
-
-        giscus_html = f'<div style="margin-top:32px;padding-top:20px;border-top:1px solid #e2e8f0;"><h3 style="font-size:1.1rem;margin-bottom:14px;color:#1e3a8a;">💬 キャリア相談・質問コメント</h3><script src="https://utteranc.es{sl}client.js" repo="{owner_slug}{sl}{repo_slug}" issue-term="pathname" theme="github-light" crossorigin="anonymous" async></script></div>'
-        h_body += giscus_html
-
-        h_body += '</main>'
-
-        top5 = sorted(articles_db, key=rank_key, reverse=True)[:5]
-        art_rank_html = "".join([
-            f'<li style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #e2e8f0;">'
-            f'{get_rank_badge(idx)}'
-            f'<a href="..{sl}{a["path"]}" style="color:#1e293b;text-decoration:none;font-size:0.88rem;font-weight:bold;display:block;margin-top:4px;">{esc_attr(a["title"])}</a>'
-            f'</li>'
-            for idx, a in enumerate(top5, 1)
-        ])
-
-        art_sidebar_html = f'''<aside class="sidebar" style="width:310px;flex-shrink:0;">
-  <div class="widget" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;padding:20px;margin-bottom:20px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
-    <img src="..{sl}logo.png" alt="{esc_attr(SITE_NAME)}" style="width:84px;height:84px;border-radius:50%;border:2px solid #2563eb;object-fit:cover;margin-bottom:10px;">
-    <h3 style="margin:0 0 4px;font-size:1.1rem;color:#1e3a8a;">{esc_attr(SITE_NAME)}</h3>
-    <p style="margin:0 0 10px;font-size:0.8rem;color:#2563eb;font-weight:bold;">運営：{esc_attr(ADMIN_NAME)}</p>
-    <p style="font-size:0.84rem;color:#475569;line-height:1.6;margin:0 0 14px;text-align:left;">{esc_attr(ADMIN_BIO)}</p>
-    <a href="..{sl}{DICT_1['html_file']}" style="display:block;background:#2563eb;color:#fff;text-decoration:none;padding:10px;border-radius:6px;font-weight:bold;font-size:0.88rem;margin-bottom:8px;">{esc_attr(DICT_1['title'])}</a>
-    <a href="..{sl}{DICT_2['html_file']}" style="display:block;background:#16a34a;color:#fff;text-decoration:none;padding:10px;border-radius:6px;font-weight:bold;font-size:0.88rem;">{esc_attr(DICT_2['title'])}</a>
-  </div>
-  <div class="widget" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;padding:20px;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
-    <h3 style="margin:0 0 14px;font-size:1.05rem;color:#1e3a8a;border-bottom:2px solid #e2e8f0;padding-bottom:8px;">🏆 人気記事ランキング TOP5</h3>
-    <ul style="list-style:none;padding:0;margin:0;">{art_rank_html}</ul>
-  </div>
-</aside>'''
-        h_body += art_sidebar_html
-        h_body += '</div>'
-
-        html_out = h_head + h_body + f'<footer><div class="container">© 2026 {esc_attr(SITE_NAME)}</div></footer></body></html>'
-
-        open(f"docs/{fname}", "w", encoding="utf-8").write(html_out)
-        articles_db.insert(0, {"title": title, "date": today, "stars": repo["stars"], "repo_name": AREA_NAME, "repo_url": repo["url"], "path": fname})
-
-    json.dump(articles_db, open(DB_FILE, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
-
-    # --------------------------------------------------
-    # 2. 2大用語辞典の生成・更新
-    # --------------------------------------------------
-    g_db = build_dict(
-        DICT_1["db_file"], DICT_1["html_file"], DICT_1["title"], DICT_1["desc"],
-        DICT_1.get("init", DICT_1.get("init_data", [])), DICT_2["html_file"], DICT_2["title"]
+    url_blocks = "\n".join(
+        "  <url>\n"
+        f"    <loc>{html_lib.escape(loc, quote=True)}</loc>\n"
+        f"    <lastmod>{html_lib.escape(lastmod, quote=True)}</lastmod>\n"
+        f"    <changefreq>{freq}</changefreq>\n"
+        "  </url>"
+        for loc, lastmod, freq in entries
     )
-    a_db = build_dict(
-        DICT_2["db_file"], DICT_2["html_file"], DICT_2["title"], DICT_2["desc"],
-        DICT_2.get("init", DICT_2.get("init_data", [])), DICT_1["html_file"], DICT_1["title"]
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        f"{url_blocks}\n"
+        "</urlset>\n"
     )
 
-    all_terms = [{"t": x["term"], "d": x["desc"], "u": f"{DICT_1['html_file']}?q=" + quote(x["term"])} for x in g_db] + \
-                [{"t": x["term"], "d": x["desc"], "u": f"{DICT_2['html_file']}?q=" + quote(x["term"])} for x in a_db]
 
-    # --------------------------------------------------
-    # 3. トップページ (index.html) 生成
-    # --------------------------------------------------
-    top5_idx = sorted(articles_db, key=rank_key, reverse=True)[:5]
-    rank_html = "".join([
-        f'<li style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #e2e8f0;">'
-        f'{get_rank_badge(idx)}'
-        f'<a href="{esc_attr(a["path"])}" style="color:#1e293b;text-decoration:none;font-size:0.88rem;font-weight:bold;display:block;margin-top:4px;">{esc_attr(a["title"])}</a></li>'
-        for idx, a in enumerate(top5_idx, 1)
-    ])
+def _build_robots_txt() -> str:
+    sitemap_url = urljoin(SITE_URL.rstrip("/") + "/", "sitemap.xml")
+    return f"User-agent: *\nAllow: /\n\nSitemap: {sitemap_url}\n"
 
-    sidebar_html = f'''<aside class="sidebar" style="width:310px;flex-shrink:0;">
-  <div class="widget" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;padding:20px;margin-bottom:20px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
-    <img src="logo.png" alt="{esc_attr(SITE_NAME)}" style="width:84px;height:84px;border-radius:50%;border:2px solid #2563eb;object-fit:cover;margin-bottom:10px;">
-    <h3 style="margin:0 0 4px;font-size:1.1rem;color:#1e3a8a;">{esc_attr(SITE_NAME)}</h3>
-    <p style="margin:0 0 10px;font-size:0.8rem;color:#2563eb;font-weight:bold;">運営：{esc_attr(ADMIN_NAME)}</p>
-    <p style="font-size:0.84rem;color:#475569;line-height:1.6;margin:0 0 14px;text-align:left;">{esc_attr(ADMIN_BIO)}</p>
-    <a href="{DICT_1['html_file']}" style="display:block;background:#2563eb;color:#fff;text-decoration:none;padding:10px;border-radius:6px;font-weight:bold;font-size:0.88rem;margin-bottom:8px;">{esc_attr(DICT_1['title'])}</a>
-    <a href="{DICT_2['html_file']}" style="display:block;background:#16a34a;color:#fff;text-decoration:none;padding:10px;border-radius:6px;font-weight:bold;font-size:0.88rem;">{esc_attr(DICT_2['title'])}</a>
-  </div>
-  <div class="widget" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;padding:20px;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
-    <h3 style="margin:0 0 14px;font-size:1.05rem;color:#1e3a8a;border-bottom:2px solid #e2e8f0;padding-bottom:8px;">🏆 人気記事ランキング TOP5</h3>
-    <ul style="list-style:none;padding:0;margin:0;">{rank_html}</ul>
-  </div>
-</aside>'''
 
-    def make_card(i, a):
-        b = "".join([f'<span style="background:#f1f5f9;color:#2563eb;border:1px solid #cbd5e1;font-size:0.72rem;padding:1px 7px;border-radius:4px;">{t}</span>' for t in TAGS_LIST if t.lower() in (a["title"] + a.get("repo_name", "")).lower()])
-        return f'''<article class="card" data-s="{a["stars"]}" data-i="{i}" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,0.05);line-height:1.85;letter-spacing:0.04em;">
-  <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;">
-    <div style="flex:1;min-width:220px;">
-      <div class="meta" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;color:#64748b;font-size:0.82rem;"><span>📅 {a["date"]}</span>{b}</div>
-      <h2 style="margin:0;font-size:1.12rem;line-height:1.45;"><a href="{a["path"]}" style="color:#1e3a8a;text-decoration:none;font-weight:bold;">{esc_attr(a["title"])}</a></h2>
-    </div>
-  </div>
-</article>'''
-
-    cards = "\n".join([make_card(i, a) for i, a in enumerate(articles_db)])
-    fallback_cards = "\n".join([make_card(i, a) for i, a in enumerate(top5_idx[:3])])
-
-    tag_btns_html = "".join([
-        f'<button type="button" class="tb" data-t="{esc_attr(t)}" style="background:#f8fafc;color:#334155;border:1px solid #cbd5e1;padding:5px 10px;border-radius:6px;cursor:pointer;font-size:0.84rem;">{esc_attr(t)}</button>'
-        for t in TAGS_LIST
-    ])
-
-    ui = (
-        '<div style="background:#ffffff;padding:16px;border-radius:10px;border:1px solid #e2e8f0;margin-bottom:20px;box-shadow:0 1px 3px rgba(0,0,0,0.05);">'
-        f'<input id="q" autocomplete="off" placeholder="🔍 記事＆2大用語辞典を横断検索 ({", ".join(TAGS_LIST[:3])}...)" style="width:100%;box-sizing:border-box;padding:10px;background:#ffffff;color:#1e293b;border:1px solid #cbd5e1;border-radius:6px;margin-bottom:10px;">'
-        '<div id="dhit" style="display:none;margin-bottom:10px;"></div>'
-        '<div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;align-items:center;">'
-        '<div style="display:flex;flex-wrap:wrap;gap:6px;">'
-        '<button type="button" class="tb" data-t="" style="background:#1e3a8a;color:#fff;border:1px solid #1e3a8a;padding:5px 10px;border-radius:6px;cursor:pointer;font-size:0.84rem;font-weight:bold;">すべて</button>'
-        f'{tag_btns_html}'
-        '</div>'
-        '<div style="display:flex;align-items:center;gap:6px;">'
-        '<span id="cnt" style="font-size:0.85rem;color:#64748b;margin-right:4px;"></span>'
-        '<button type="button" id="sN" style="background:#1e3a8a;color:#fff;border:1px solid #1e3a8a;padding:5px 10px;border-radius:6px;cursor:pointer;font-size:0.84rem;font-weight:bold;">新着順</button>'
-        '<button type="button" id="sH" style="background:#f8fafc;color:#334155;border:1px solid #cbd5e1;padding:5px 10px;border-radius:6px;cursor:pointer;font-size:0.84rem;">人気順</button>'
-        '</div>'
-        '</div></div>'
+def _write_site_pages_and_seo(
+    articles: list[dict[str, Any]],
+    dict_1_items: list[dict[str, Any]],
+    dict_2_items: list[dict[str, Any]],
+) -> None:
+    deduped = deduplicate_articles(articles)
+    sorted_articles = sorted(
+        deduped,
+        key=lambda a: (str(a.get("date") or ""), str(a.get("path") or "")),
+        reverse=True,
     )
 
-    no_res_html = (
-        f'<div id="nores" style="display:none;background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;padding:20px;margin-bottom:20px;box-shadow:0 1px 3px rgba(0,0,0,0.05);">'
-        f'<p style="margin:0 0 10px;color:#1e293b;font-weight:bold;">🔍 「<span id="qword" style="color:#2563eb;"></span>」に完全一致する記事は見つかりませんでした。</p>'
-        f'<button type="button" id="clrBtn" style="background:#f8fafc;color:#2563eb;border:1px solid #cbd5e1;padding:6px 12px;border-radius:6px;cursor:pointer;font-size:0.85rem;margin-bottom:16px;font-weight:bold;">✕ 検索をクリアして全記事を表示</button>'
-        f'<div id="nearBox" style="display:none;border-top:1px solid #e2e8f0;padding-top:16px;margin-bottom:16px;">'
-        f'<h3 style="margin:0 0 12px;font-size:1rem;color:#1e3a8a;">💡 もしかしてこちらの記事？（関連・近い記事）</h3>'
-        f'<div id="nearList"></div>'
-        f'</div>'
-        f'<div id="popBox" style="border-top:1px solid #e2e8f0;padding-top:16px;">'
-        f'<h3 style="margin:0 0 12px;font-size:1rem;color:#1e3a8a;">🏆 代わりに人気の高い注目記事 TOP3</h3>'
-        f'<div>{fallback_cards}</div>'
-        f'</div>'
-        f'</div>'
+    index_html = build_index_page(sorted_articles)
+    _atomic_write_text(os.path.join(DOCS_DIR, "index.html"), index_html)
+
+    d1_file = _normalize_rel_path(str(DICT_1.get("html_file") or "glossary.html"))
+    _atomic_write_text(_resolve_doc_file_path(d1_file), build_dictionary_page(DICT_1, dict_1_items))
+
+    d2_file = _normalize_rel_path(str(DICT_2.get("html_file") or "ai-dict.html"))
+    _atomic_write_text(_resolve_doc_file_path(d2_file), build_dictionary_page(DICT_2, dict_2_items))
+
+    privacy_html = build_privacy_page()
+    _atomic_write_text(os.path.join(DOCS_DIR, "privacy.html"), privacy_html)
+
+    latest_date = (
+        str(sorted_articles[0].get("date") or _jst_today_str())
+        if sorted_articles
+        else _jst_today_str()
     )
+    sitemap_xml = _build_sitemap_xml(sorted_articles, latest_date)
+    _atomic_write_text(os.path.join(DOCS_DIR, "sitemap.xml"), sitemap_xml)
 
-    t_json = json.dumps(all_terms, ensure_ascii=False)
-    s_end = "</script>"
-    js = (
-        f'<script>'
-        f'const TD={t_json},dh=document.getElementById("dhit"),q=document.getElementById("q"),l=document.getElementById("list"),'
-        f'cs=[...l.querySelectorAll(".card")],cnt=document.getElementById("cnt"),nr=document.getElementById("nores"),qw=document.getElementById("qword"),'
-        f'nb=document.getElementById("nearBox"),nl=document.getElementById("nearList"),pb=document.getElementById("popBox"),'
-        f'sN=document.getElementById("sN"),sH=document.getElementById("sH"),tbs=[...document.querySelectorAll(".tb")];'
-        f'function setBtn(el,on){{el.style.background=on?"#1e3a8a":"#f8fafc";el.style.color=on?"#fff":"#334155";el.style.borderColor=on?"#1e3a8a":"#cbd5e1";el.style.fontWeight=on?"bold":"normal"}}'
-        f'function syncTb(){{const v=q.value.trim().toLowerCase();tbs.forEach(b=>setBtn(b,b.dataset.t.toLowerCase()===v))}}'
-        f'function f(){{const rawV=q.value.trim(),v=rawV.toLowerCase();let n=0;'
-        f'cs.forEach(c=>{{const m=c.innerText.toLowerCase().includes(v);c.style.display=m?"":"none";if(m)n++}});'
-        f'cnt.textContent=n+"件";syncTb();'
-        f'if(nr){{if(v&&n===0){{nr.style.display="block";if(qw)qw.textContent=rawV;'
-        f'const ws=v.split(/[\\s\\u3000・、,/]+/).filter(w=>/[^\\x00-\\x7F]/.test(w)?w.length>=1:w.length>=2);'
-        f'const scored=ws.length?cs.map(c=>{{const t=c.innerText.toLowerCase();const sc=ws.reduce((a,w)=>a+(t.includes(w)?1:0),0);return{{c,sc}}}}).filter(x=>x.sc>0).sort((a,b)=>b.sc-a.sc).slice(0,3):[];'
-        f'if(scored.length>0){{nb.style.display="block";pb.style.display="none";nl.innerHTML=scored.map(x=>x.c.outerHTML.replace(\'style="display: none;"\',\'\').replace(\'style="display:none"\',\'\')).join("")}}'
-        f'else{{nb.style.display="none";pb.style.display="block"}}}}else{{nr.style.display="none"}}}}'
-        f'const hs=v?TD.filter(x=>(x.t+x.d).toLowerCase().includes(v)).slice(0,3):[];'
-        f'dh.style.display=hs.length?"block":"none";'
-        f'dh.innerHTML=hs.map(x=>`<a href="${{x.u}}" style="display:block;background:#ffffff;border:1px solid #e2e8f0;border-left:4px solid #2563eb;padding:10px 12px;margin-bottom:6px;border-radius:6px;text-decoration:none;box-shadow:0 1px 2px rgba(0,0,0,0.03);"><strong style="color:#1e3a8a;font-size:0.88rem;">📖 用語解説: ${{x.t}}</strong><div style="color:#475569;font-size:0.82rem;margin-top:2px;">${{x.d}}</div></a>`).join("")}}'
-        f'q.oninput=f;'
-        f'document.getElementById("clrBtn").onclick=()=>{{q.value="";f();q.focus()}};'
-        f'tbs.forEach(b=>b.onclick=()=>{{q.value=b.dataset.t;f()}});'
-        f'sN.onclick=()=>{{cs.sort((a,b)=>a.dataset.i-b.dataset.i).forEach(c=>l.appendChild(c));setBtn(sN,true);setBtn(sH,false)}};'
-        f'sH.onclick=()=>{{cs.sort((a,b)=>b.dataset.s-a.dataset.s).forEach(c=>l.appendChild(c));setBtn(sN,false);setBtn(sH,true)}};'
-        f'const p=new URLSearchParams(location.search).get("q");if(p){{q.value=p;f()}}else{{f()}}'
-        f'{s_end}'
+    robots_txt = _build_robots_txt()
+    _atomic_write_text(os.path.join(DOCS_DIR, "robots.txt"), robots_txt)
+
+
+def run_rebuild() -> None:
+    """API通信を行わず、既存DBから全HTMLとsitemap.xml / robots.txtを一括再生成する。"""
+    ensure_directories()
+    articles = load_articles_db(DB_PATH)
+    dict_1_items, dict_2_items = load_all_dicts()
+
+    rendered_articles = _render_all_article_pages(articles)
+    _write_site_pages_and_seo(rendered_articles, dict_1_items, dict_2_items)
+
+
+def run_generate() -> None:
+    """新規記事を1本生成し、用語辞典を更新したうえで全HTMLとSEOファイルを出力する。"""
+    ensure_directories()
+    existing_articles = load_articles_db(DB_PATH)
+    existing_titles = [str(a.get("title") or "") for a in existing_articles if isinstance(a, dict)]
+
+    article_data: dict[str, Any] | None = None
+    for attempt in range(3):
+        candidate = generate_article_data(existing_titles=existing_titles)
+        cand_title = str(candidate.get("title") or "").strip()
+        if not cand_title:
+            continue
+        if is_duplicate_article(cand_title, existing_articles=existing_articles):
+            existing_titles.append(cand_title)
+            continue
+        article_data = candidate
+        break
+
+    if article_data is None:
+        raise RuntimeError("重複しない新規記事の生成に失敗しました。")
+
+    today_str = _jst_today_str()
+    rel_path = _allocate_new_article_path(today_str, existing_articles)
+
+    new_record: dict[str, Any] = {
+        "title": str(article_data.get("title") or "").strip(),
+        "date": today_str,
+        "path": rel_path,
+        "meta_description": str(article_data.get("meta_description") or "").strip(),
+        "tags": list(article_data.get("tags") or []),
+        "body_html": str(article_data.get("body_html") or "").strip(),
+        "faq": list(article_data.get("faq") or []),
+        "manual_edit": False,
+    }
+
+    merged_articles = list(existing_articles) + [new_record]
+    save_articles_db(merged_articles, db_path=DB_PATH)
+
+    dict_1_items, dict_2_items = _update_dictionaries(context_title=new_record["title"])
+
+    rendered_articles = _render_all_article_pages(merged_articles)
+    _write_site_pages_and_seo(rendered_articles, dict_1_items, dict_2_items)
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="記事生成・サイト再構築オーケストレータ")
+    parser.add_argument(
+        "--mode",
+        choices=["generate", "rebuild"],
+        default="generate",
+        help="実行モード（generate: 新規記事生成+再構築 / rebuild: APIなしで再構築）",
     )
-
-    sl = "/"
-    top_ranking_html = get_agent_ranking_html(is_article_page=False)
-
-    idx_body = (
-        f'<body><header><div class="container"><a href="index.html" class="logo">{esc_attr(SITE_LOGO)}</a>'
-        f'<p style="margin:6px 0 0;font-size:0.9rem;color:#cbd5e1;">{esc_attr(SITE_DESC)}</p></div></header>'
-        f'<div class="container" style="display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap;margin-top:24px;">'
-        f'<main style="flex:1;min-width:300px;line-height:1.85;letter-spacing:0.04em;">{ui}{top_ranking_html}{no_res_html}<div id="list">{cards}</div></main>{sidebar_html}</div>'
-        f'<footer><div class="container">© 2026 {esc_attr(SITE_NAME)} | <a href="privacy.html" style="color:#94a3b8;">プライバシーポリシー・運営者情報</a></div></footer>{js}</body></html>'
+    parser.add_argument(
+        "--rebuild",
+        action="store_true",
+        help="リビルド専用モード（API通信を行わず既存DBから全HTML・sitemap・robotsを再生成）",
     )
+    return parser.parse_args(argv)
 
-    idx_og = build_ogp_tags(SITE_NAME, SITE_DESC, "", False)
-    idx_h = (
-        f'<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8">'
-        f'<meta name="viewport" content="width=device-width, initial-scale=1.0">'
-        f'<title>{esc_attr(SITE_NAME)} | {esc_attr(SITE_DESC)}</title>{idx_og}'
-        f'{SVG_FAVICON}<link rel="stylesheet" href="style.css"></head>'
-    )
 
-    open("docs/index.html", "w", encoding="utf-8").write(idx_h + idx_body)
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+    if args.rebuild or args.mode == "rebuild":
+        run_rebuild()
+    else:
+        run_generate()
+    return 0
 
-    # --------------------------------------------------
-    # 4. プライバシーポリシー (privacy.html) 生成
-    # --------------------------------------------------
-    privacy_title = "プライバシーポリシー・運営者情報"
-    privacy_og = build_ogp_tags(privacy_title, SITE_DESC, "privacy.html", False)
-    github_profile_url = f"https://github.com/{owner_slug}"
-    privacy_html = f'''<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>{esc_attr(privacy_title)} | {esc_attr(SITE_NAME)}</title>{privacy_og}{SVG_FAVICON}<link rel="stylesheet" href="style.css"></head><body><header><div class="container"><a href="index.html" class="logo">{esc_attr(SITE_LOGO)}</a><p style="margin:6px 0 0;font-size:0.9rem;color:#cbd5e1;">{esc_attr(SITE_DESC)}</p></div></header><main class="container" style="margin-top:24px;line-height:1.85;letter-spacing:0.04em;"><div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;padding:24px;box-shadow:0 1px 3px rgba(0,0,0,0.05);"><h1 style="color:#1e3a8a;margin:0 0 16px;font-size:1.6rem;">{esc_attr(privacy_title)}</h1><p style="color:#475569;margin:0 0 24px;line-height:1.7;">本サイト「{esc_attr(SITE_NAME)}」における運営者情報、個人情報の取り扱い、広告配信、免責事項および著作権について定めます。</p><section style="margin-bottom:24px;"><h2 style="color:#1e3a8a;font-size:1.2rem;border-bottom:2px solid #e2e8f0;padding-bottom:6px;margin:0 0 12px;">1. 運営者情報</h2><table style="width:100%;border-collapse:collapse;font-size:0.92rem;"><tr><th style="width:180px;text-align:left;background:#f8fafc;border:1px solid #cbd5e1;padding:10px;color:#1e293b;">サイト名</th><td style="border:1px solid #cbd5e1;padding:10px;color:#334155;">{esc_attr(SITE_NAME)}</td></tr><tr><th style="text-align:left;background:#f8fafc;border:1px solid #cbd5e1;padding:10px;color:#1e293b;">サイトURL</th><td style="border:1px solid #cbd5e1;padding:10px;color:#334155;"><a href="{esc_attr(SITE_URL)}/" style="color:#2563eb;text-decoration:none;">{esc_attr(SITE_URL)}/</a></td></tr><tr><th style="text-align:left;background:#f8fafc;border:1px solid #cbd5e1;padding:10px;color:#1e293b;">運営者</th><td style="border:1px solid #cbd5e1;padding:10px;color:#334155;">{esc_attr(ADMIN_NAME)}</td></tr><tr><th style="text-align:left;background:#f8fafc;border:1px solid #cbd5e1;padding:10px;color:#1e293b;">サイト内容</th><td style="border:1px solid #cbd5e1;padding:10px;color:#334155;">{esc_attr(SITE_DESC)}</td></tr><tr><th style="text-align:left;background:#f8fafc;border:1px solid #cbd5e1;padding:10px;color:#1e293b;">お問い合わせ</th><td style="border:1px solid #cbd5e1;padding:10px;color:#334155;">ご連絡は <a href="{esc_attr(github_profile_url)}" target="_blank" rel="noopener noreferrer" style="color:#2563eb;text-decoration:none;">GitHubプロフィール（@{esc_attr(owner_slug)}）</a> または各記事下部のコメントフォームよりお願いいたします。</td></tr></table></section><section style="margin-bottom:24px;"><h2 style="color:#1e3a8a;font-size:1.2rem;border-bottom:2px solid #e2e8f0;padding-bottom:6px;margin:0 0 12px;">2. 広告の配信・アフィリエイトプログラムについて</h2><p style="color:#334155;line-height:1.75;margin:0 0 10px;">当サイトは、もしもアフィリエイト等の第三者配信アフィリエイトプログラムを利用しています。これらの広告配信事業者は、ユーザーの興味に応じた商品やサービスを表示するため、Cookie（クッキー）を使用することがあります。</p><p style="color:#334155;line-height:1.75;margin:0;">Cookieを無効にする設定や、アフィリエイトプログラムに関する詳細は各ASPおよびブラウザの設定をご確認ください。なお、Cookieによって個人を特定する情報は収集されません。</p></section><section style="margin-bottom:24px;"><h2 style="color:#1e3a8a;font-size:1.2rem;border-bottom:2px solid #e2e8f0;padding-bottom:6px;margin:0 0 12px;">3. 免責事項</h2><p style="color:#334155;line-height:1.75;margin:0 0 10px;">当サイトに掲載する記事・比較情報・用語解説は、公開時点の情報をもとに作成していますが、正確性や完全性を保証するものではありません。特に各転職エージェントの求人情報やサポート内容等は随時変動するため、お申し込みやご利用の際は必ず各公式サイトにて最新情報をご確認ください。</p><p style="color:#334155;line-height:1.75;margin:0;">当サイトの利用や外部リンク先での取引・契約等によって生じたいかなる損害についても、運営者は一切の責任を負いかねます。</p></section><section style="margin-bottom:8px;"><h2 style="color:#1e3a8a;font-size:1.2rem;border-bottom:2px solid #e2e8f0;padding-bottom:6px;margin:0 0 12px;">4. 著作権・リンクについて</h2><p style="color:#334155;line-height:1.75;margin:0 0 10px;">当サイトに掲載されている文章、SVGバナー、構成その他のコンテンツの著作権は、{esc_attr(SITE_NAME)}（運営：{esc_attr(ADMIN_NAME)}）または正当な権利を有する第三者に帰属します。法的に認められる引用の範囲を超えて無断転載・複製・再配布することを禁じます。</p><p style="color:#334155;line-height:1.75;margin:0;">当サイトへのリンクは原則として自由ですが、公序良俗に反するサイトやインラインフレーム等による表示はお控えください。</p></section><div style="margin-top:24px;"><a href="index.html" style="color:#2563eb;text-decoration:none;font-weight:bold;">← トップページへ戻る</a></div></div></main><footer><div class="container">© 2026 {esc_attr(SITE_NAME)} | <a href="privacy.html" style="color:#94a3b8;">プライバシーポリシー・運営者情報</a></div></footer></body></html>'''
-    open("docs/privacy.html", "w", encoding="utf-8").write(privacy_html)
 
-    # --------------------------------------------------
-    # 5. sitemap.xml 生成
-    # --------------------------------------------------
-    urls = [
-        f"<url><loc>{SITE_URL}/</loc></url>",
-        f"<url><loc>{SITE_URL}/privacy.html</loc></url>",
-        f"<url><loc>{SITE_URL}/{DICT_1['html_file']}</loc></url>",
-        f"<url><loc>{SITE_URL}/{DICT_2['html_file']}</loc></url>",
-    ] + [f"<url><loc>{SITE_URL}/{a['path']}</loc></url>" for a in articles_db]
-    sm_u = "http://www.sitemaps.org/schemas/sitemap/0.9"
-    open("docs/sitemap.xml", "w", encoding="utf-8").write(f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="{sm_u}">' + "".join(urls) + "</urlset>")
-
-    # --------------------------------------------------
-    # 6. 既存記事の一括リビルド（改修5）
-    # --------------------------------------------------
-    rebuild_existing_articles()
-
-    print("[Main] All tasks completed successfully.")
-
-# ===================== エントリーポイント =====================
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

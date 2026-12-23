@@ -1,0 +1,1127 @@
+"""
+html_builder.py - HTML/CSS/構造化データ(JSON-LD)生成・UI装飾・重複排除モジュール
+
+Cloudflare Pages（出力先: docs/）前提で、Python標準ライブラリのみで
+記事ページ、トップページ、2大用語辞典、プライバシーポリシーページのHTMLを生成する。
+"""
+
+from __future__ import annotations
+
+import html
+import json
+import re
+from typing import Any
+
+from config import (
+    AGENTS,
+    AREA_NAME,
+    AUTHOR_PROFILE,
+    DICT_1,
+    DICT_2,
+    SITE_DESC,
+    SITE_LOGO,
+    SITE_NAME,
+    SITE_URL,
+    TAGS_LIST,
+)
+
+# =====================================================================
+# 共通定数・SVGファビコン・ペルソナ統一表記
+# =====================================================================
+SVG_FAVICON: str = (
+    '<link rel="icon" type="image/svg+xml" '
+    'href="data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 64 64\'%3E'
+    '%3Crect width=\'64\' height=\'64\' rx=\'16\' fill=\'%231e3a8a\'/%3E'
+    '%3Crect x=\'14\' y=\'36\' width=\'9\' height=\'14\' rx=\'2\' fill=\'%23ffffff\' opacity=\'0.85\'/%3E'
+    '%3Crect x=\'27\' y=\'28\' width=\'9\' height=\'22\' rx=\'2\' fill=\'%23ffffff\'/%3E'
+    '%3Crect x=\'40\' y=\'18\' width=\'9\' height=\'32\' rx=\'2\' fill=\'%23ffffff\'/%3E'
+    '%3Ccircle cx=\'44.5\' cy=\'12\' r=\'4.5\' fill=\'%2316a34a\'/%3E'
+    '%3C/svg%3E">'
+)
+
+# 表記揺れ防止用の統一ラベル
+SEEKER_LABEL_SHORT: str = "求職者"
+SEEKER_PERSONA_TITLE: str = "求職者（20代・転職活動中）"
+EDITOR_LABEL_SHORT: str = "編集部"
+EDITOR_PERSONA_TITLE: str = str(AUTHOR_PROFILE.get("name") or "福岡キャリア編集部")
+
+# 共通CSS（濃紺ヘッダー・緑CTA・レスポンシブ2カラム）
+COMMON_CSS: str = """
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+  background: #f1f5f9;
+  color: #1e293b;
+  line-height: 1.75;
+}
+a { color: #2563eb; }
+.site-header {
+  background: linear-gradient(135deg, #1e3a8a 0%, #0f172a 100%);
+  color: #ffffff;
+  padding: 16px 20px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.18);
+}
+.header-inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.site-logo a {
+  color: #ffffff;
+  text-decoration: none;
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.header-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 0.88rem;
+}
+.header-nav a {
+  color: #e2e8f0;
+  text-decoration: none;
+  font-weight: 600;
+}
+.header-nav a:hover { color: #ffffff; text-decoration: underline; }
+.container {
+  max-width: 1120px;
+  margin: 24px auto;
+  padding: 0 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 310px;
+  gap: 24px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .container { grid-template-columns: 1fr; }
+}
+.main-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 28px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+@media (max-width: 600px) {
+  .main-card { padding: 18px; }
+}
+.main-card h1 {
+  margin: 0 0 14px;
+  font-size: 1.55rem;
+  line-height: 1.4;
+  color: #0f172a;
+}
+.main-card h2 {
+  margin: 34px 0 14px;
+  padding: 10px 14px;
+  font-size: 1.2rem;
+  color: #1e3a8a;
+  background: #f8fafc;
+  border-left: 5px solid #1e3a8a;
+  border-radius: 0 6px 6px 0;
+}
+.main-card h3 {
+  margin: 24px 0 10px;
+  font-size: 1.05rem;
+  color: #0f172a;
+  border-bottom: 2px solid #e2e8f0;
+  padding-bottom: 6px;
+}
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.side-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 18px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+.side-card h3 {
+  margin: 0 0 12px;
+  font-size: 1rem;
+  color: #1e3a8a;
+  border-bottom: 2px solid #e2e8f0;
+  padding-bottom: 8px;
+}
+.cta-btn {
+  display: inline-block;
+  width: 100%;
+  background: #16a34a;
+  color: #ffffff !important;
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 0.92rem;
+  padding: 10px 14px;
+  border-radius: 6px;
+  text-align: center;
+  box-shadow: 0 2px 4px rgba(22, 163, 74, 0.25);
+}
+.cta-btn:hover { background: #15803d; }
+.cta-btn-sm {
+  display: inline-block;
+  background: #16a34a;
+  color: #ffffff !important;
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 0.78rem;
+  padding: 6px 10px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.cta-btn-sm:hover { background: #15803d; }
+.quick-table-wrap {
+  overflow-x: auto;
+  margin: 22px 0;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #ffffff;
+}
+.quick-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+  min-width: 560px;
+}
+.quick-table th {
+  background: #1e3a8a;
+  color: #ffffff;
+  padding: 10px 12px;
+  text-align: left;
+  font-weight: 700;
+}
+.quick-table td {
+  padding: 10px 12px;
+  border-top: 1px solid #e2e8f0;
+  vertical-align: middle;
+}
+.quick-table tr:nth-child(even) td { background: #f8fafc; }
+.faq-section {
+  margin: 28px 0;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 18px;
+}
+.faq-item {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  margin-bottom: 10px;
+  overflow: hidden;
+}
+.faq-item:last-child { margin-bottom: 0; }
+.faq-item summary {
+  cursor: pointer;
+  padding: 12px 14px;
+  font-weight: 700;
+  color: #1e3a8a;
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.faq-item summary::-webkit-details-marker { display: none; }
+.faq-item summary::after { content: "＋"; color: #64748b; font-size: 1rem; }
+.faq-item[open] summary::after { content: "－"; }
+.faq-item .faq-answer {
+  padding: 0 14px 14px;
+  color: #334155;
+  font-size: 0.9rem;
+  border-top: 1px dashed #e2e8f0;
+  padding-top: 10px;
+}
+.article-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+}
+.article-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.article-card h3 {
+  margin: 0;
+  border: none;
+  padding: 0;
+  font-size: 1rem;
+  line-height: 1.45;
+}
+.article-card h3 a { color: #0f172a; text-decoration: none; }
+.article-card h3 a:hover { color: #1e3a8a; text-decoration: underline; }
+.search-box {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  margin-bottom: 14px;
+}
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.tag-btn {
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.tag-btn.active, .tag-btn:hover {
+  background: #1e3a8a;
+  color: #ffffff;
+  border-color: #1e3a8a;
+}
+.back-link { margin-top: 24px; text-align: center; }
+.back-link a {
+  display: inline-block;
+  padding: 10px 22px;
+  background: #1e3a8a;
+  color: #ffffff;
+  border-radius: 6px;
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+.site-footer {
+  margin-top: 40px;
+  background: #0f172a;
+  color: #cbd5e1;
+  padding: 28px 16px;
+  font-size: 0.84rem;
+}
+.footer-inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: center;
+}
+.footer-inner a { color: #93c5fd; text-decoration: none; }
+.footer-inner a:hover { text-decoration: underline; }
+.dict-card {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-left: 4px solid #1e3a8a;
+  border-radius: 8px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+}
+"""
+
+
+def esc_attr(value: Any) -> str:
+    """HTML属性・テキスト用に安全にエスケープする。"""
+    return html.escape(str(value or ""), quote=True)
+
+
+# =====================================================================
+# OGP・構造化データ（JSON-LD）
+# =====================================================================
+def build_ogp_tags(title: str, desc: str, rel_path: str = "", is_article: bool = False) -> str:
+    base = SITE_URL.rstrip("/")
+    clean_rel = rel_path.lstrip("/")
+    url = f"{base}/{clean_rel}" if clean_rel else f"{base}/"
+    og_type = "article" if is_article else "website"
+    t, d = esc_attr(title), esc_attr(desc[:120])
+    u = esc_attr(url)
+    return (
+        f'<meta property="og:title" content="{t}">'
+        f'<meta property="og:description" content="{d}">'
+        f'<meta property="og:type" content="{og_type}">'
+        f'<meta property="og:url" content="{u}">'
+        f'<link rel="canonical" href="{u}">'
+    )
+
+
+def build_json_ld(title: str, date_str: str, url_str: str) -> str:
+    """Article構造化データ（JSON-LD）を生成する。AUTHOR_PROFILEを統一適用。"""
+    data = {
+        "@context": "https://schema.org",
+        "@type": "Article",
+        "headline": title,
+        "datePublished": date_str,
+        "url": url_str,
+        "author": {
+            "@type": AUTHOR_PROFILE.get("type", "Organization"),
+            "name": AUTHOR_PROFILE.get("name", EDITOR_PERSONA_TITLE),
+            "url": AUTHOR_PROFILE.get("url", SITE_URL),
+        },
+        "publisher": {
+            "@type": "Organization",
+            "name": SITE_NAME,
+            "url": SITE_URL,
+        },
+    }
+    js = json.dumps(data, ensure_ascii=False)
+    return f'<script type="application/ld+json">{js}</script>'
+
+
+def get_default_faq_items(title: str = "") -> list[dict[str, str]]:
+    """記事テーマに応じたFAQ3選（デフォルトテンプレート）を返す。"""
+    area = AREA_NAME
+    return [
+        {
+            "q": f"{area}の転職エージェントは何社くらい併用すべきですか？",
+            "a": (
+                "まずは2〜3社を併用するのが一般的です。"
+                "求人数が多い総合型エージェントと、希望職種・地域に強い特化型を組み合わせると、"
+                "非公開求人の取りこぼしを防ぎやすくなります。"
+            ),
+        },
+        {
+            "q": "転職エージェントの登録や面談に費用はかかりますか？",
+            "a": (
+                "求職者側の利用は完全無料です。"
+                "紹介先企業から成果報酬が支払われる仕組みのため、"
+                "書類添削・面接対策・年収交渉まで費用負担なしで受けられます。"
+            ),
+        },
+        {
+            "q": f"在職中でも{area}の転職相談やオンライン面談は可能ですか？",
+            "a": (
+                "可能です。多くのエージェントが平日夜や土曜日の面談、"
+                "Web・電話でのオンライン面談に対応しています。"
+                "情報収集段階からの相談でも問題ありません。"
+            ),
+        },
+    ]
+
+
+def build_faq_json_ld(faq_items: list[dict[str, str]] | None = None) -> str:
+    """Google検索向けのFAQPage構造化データ（JSON-LD）を生成する。"""
+    items = faq_items if faq_items else get_default_faq_items()
+    entities = []
+    for item in items[:3]:
+        q = str(item.get("q") or "").strip()
+        a = str(item.get("a") or "").strip()
+        if not q or not a:
+            continue
+        entities.append(
+            {
+                "@type": "Question",
+                "name": q,
+                "acceptedAnswer": {"@type": "Answer", "text": a},
+            }
+        )
+    if not entities:
+        return ""
+    data = {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": entities,
+    }
+    js = json.dumps(data, ensure_ascii=False)
+    return f'<script type="application/ld+json">{js}</script>'
+
+
+def build_faq_html(faq_items: list[dict[str, str]] | None = None) -> str:
+    """記事末尾に配置するFAQ3選（details/summaryアコーディオン形式）を生成する。"""
+    items = faq_items if faq_items else get_default_faq_items()
+    blocks: list[str] = []
+    for item in items[:3]:
+        q = esc_attr(item.get("q", ""))
+        a = esc_attr(item.get("a", ""))
+        if not q or not a:
+            continue
+        blocks.append(
+            f'<details class="faq-item">'
+            f'<summary><span>Q. {q}</span></summary>'
+            f'<div class="faq-answer">A. {a}</div>'
+            f'</details>'
+        )
+    if not blocks:
+        return ""
+    return (
+        '<section class="faq-section" id="faq">'
+        '<h3 style="margin:0 0 14px;font-size:1.1rem;color:#1e3a8a;border:none;padding:0;">'
+        '❓ よくある質問（FAQ）'
+        '</h3>'
+        + "\n".join(blocks)
+        + "</section>"
+    )
+
+
+# =====================================================================
+# ランキング順位バッジ・エージェント比較UI
+# =====================================================================
+RANK_BADGES: dict[int, str] = {
+    1: '<span style="background:linear-gradient(135deg,#fbbf24 0%,#f59e0b 100%);color:#fff;font-weight:bold;font-size:0.7rem;padding:2px 8px;border-radius:999px;box-shadow:0 2px 4px rgba(251,191,36,0.4);">1位</span>',
+    2: '<span style="background:linear-gradient(135deg,#94a3b8 0%,#64748b 100%);color:#fff;font-weight:bold;font-size:0.7rem;padding:2px 8px;border-radius:999px;box-shadow:0 2px 4px rgba(148,163,184,0.4);">2位</span>',
+    3: '<span style="background:linear-gradient(135deg,#d97706 0%,#b45309 100%);color:#fff;font-weight:bold;font-size:0.7rem;padding:2px 8px;border-radius:999px;box-shadow:0 2px 4px rgba(217,119,6,0.4);flex-shrink:0;white-space:nowrap;">3位</span>',
+}
+
+
+def get_rank_badge(idx: int) -> str:
+    if idx in RANK_BADGES:
+        return RANK_BADGES[idx]
+    return (
+        f'<span style="background:#e2e8f0;color:#64748b;font-weight:bold;'
+        f'font-size:0.7rem;padding:2px 8px;border-radius:999px;">{idx}位</span>'
+    )
+
+
+def build_quick_comparison_table(agents: list[dict[str, Any]] | None = None) -> str:
+    """最初の<h2>直前に挿入する「結論ファースト・おすすめ比較早見表（上位3社）」を生成する。"""
+    source = AGENTS if agents is None else agents
+    top3 = list(source)[:3]
+    if not top3:
+        return ""
+    rows: list[str] = []
+    for idx, ag in enumerate(top3, start=1):
+        rank = int(ag.get("rank", idx) or idx)
+        badge = get_rank_badge(rank)
+        name = esc_attr(ag.get("name", ""))
+        feature = esc_attr(ag.get("catch", ""))
+        strong = esc_attr(ag.get("strong", ""))
+        url = esc_attr(ag.get("url", "#"))
+        rows.append(
+            f"<tr>"
+            f"<td>{badge}<br><strong>{name}</strong></td>"
+            f"<td>{feature}</td>"
+            f"<td>{strong}</td>"
+            f'<td style="text-align:center;">'
+            f'<a href="{url}" target="_blank" rel="nofollow sponsored noopener" class="cta-btn-sm">'
+            f"無料登録 →</a>"
+            f"</td>"
+            f"</tr>"
+        )
+    return (
+        '<div class="quick-table-wrap">'
+        '<div style="padding:10px 14px;background:#eff6ff;border-bottom:1px solid #bfdbfe;'
+        'font-size:0.88rem;font-weight:700;color:#1e3a8a;">'
+        f"⚡ 結論ファースト：{esc_attr(AREA_NAME)}おすすめ比較早見表（PR）"
+        "</div>"
+        '<table class="quick-table">'
+        "<thead><tr>"
+        "<th>エージェント</th><th>特徴</th><th>おすすめな人</th><th style=\"text-align:center;\">公式</th>"
+        "</tr></thead>"
+        f"<tbody>{''.join(rows)}</tbody>"
+        "</table>"
+        "</div>"
+    )
+
+
+def inject_before_first_h2(body_html: str, snippet: str) -> str:
+    """最初の<h2>タグの直前にsnippetを自動挿入する。<h2>がない場合は先頭に配置する。"""
+    if not snippet:
+        return body_html
+    if not body_html:
+        return snippet
+    if 'class="quick-table-wrap"' in body_html:
+        return body_html
+    match = re.search(r"<h2\b[^>]*>", body_html, flags=re.IGNORECASE)
+    if match:
+        pos = match.start()
+        return body_html[:pos] + snippet + "\n" + body_html[pos:]
+    return snippet + "\n" + body_html
+
+
+def get_agent_ranking_html(is_article_page: bool = False) -> str:
+    """記事末尾・詳細ページ用のエージェント比較ランキングボックスを生成する。"""
+    if not AGENTS:
+        return ""
+    cards: list[str] = []
+    for idx, ag in enumerate(AGENTS, start=1):
+        rank = int(ag.get("rank", idx) or idx)
+        badge = get_rank_badge(rank)
+        name = esc_attr(ag.get("name", ""))
+        catch = esc_attr(ag.get("catch", ""))
+        area_spec = esc_attr(ag.get("area_spec", ""))
+        job_count = esc_attr(ag.get("job_count", ""))
+        strong = esc_attr(ag.get("strong", ""))
+        url = esc_attr(ag.get("url", "#"))
+        btn = esc_attr(ag.get("btn", "公式サイトで詳細を見る →"))
+        cards.append(
+            f'<div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;'
+            f'padding:18px;margin-bottom:16px;box-shadow:0 1px 3px rgba(0,0,0,0.05);">'
+            f'<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">'
+            f'{badge}<h4 style="margin:0;font-size:1.12rem;border:none;padding:0;">'
+            f'<a href="{url}" target="_blank" rel="nofollow sponsored noopener" '
+            f'style="color:#1e3a8a;text-decoration:none;">{name}</a></h4></div>'
+            f'<p style="margin:0 0 10px;font-size:0.9rem;color:#0f172a;font-weight:bold;">{catch}</p>'
+            f'<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;'
+            f'padding:10px 12px;font-size:0.85rem;line-height:1.6;margin-bottom:12px;">'
+            f'<div style="color:#475569;"><strong style="color:#1e293b;">📍 対応：</strong> {area_spec}</div>'
+            f'<div style="color:#475569;"><strong style="color:#1e293b;">💼 求人数：</strong> {job_count}</div>'
+            f'<div style="color:#475569;"><strong style="color:#1e293b;">✨ 強み：</strong> {strong}</div>'
+            f'</div>'
+            f'<p style="margin:0;text-align:center;">'
+            f'<a href="{url}" target="_blank" rel="nofollow sponsored noopener" class="cta-btn">{btn}</a>'
+            f'</p></div>'
+        )
+    title_text = f"🏆 {AREA_NAME}おすすめ転職エージェント比較ランキング（PR）"
+    return (
+        f'<div class="ad-box agent-ranking-box" style="background:#ffffff;border:2px solid #cbd5e1;'
+        f'border-radius:10px;padding:20px;margin:24px 0;box-shadow:0 4px 6px -1px rgba(0,0,0,0.05);">'
+        f'<p style="margin:0 0 8px;font-size:0.75rem;color:#64748b;text-align:right;">'
+        f'※本ページはプロモーションが含まれています（PR）</p>'
+        f'<h3 style="margin:0 0 14px;font-size:1.15rem;color:#1e3a8a;'
+        f'border-bottom:2px solid #e2e8f0;padding-bottom:10px;">{esc_attr(title_text)}</h3>'
+        f'{"".join(cards)}</div>'
+    )
+
+
+def build_sidebar_ranking_html() -> str:
+    """サイドバー用のコンパクトランキングを生成する。"""
+    if not AGENTS:
+        return ""
+    items: list[str] = []
+    for idx, ag in enumerate(AGENTS[:3], start=1):
+        rank = int(ag.get("rank", idx) or idx)
+        badge = get_rank_badge(rank)
+        name = esc_attr(ag.get("name", ""))
+        url = esc_attr(ag.get("url", "#"))
+        catch = esc_attr(ag.get("catch", ""))
+        items.append(
+            f'<div style="padding:10px 0;border-bottom:1px dashed #e2e8f0;">'
+            f'<div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">'
+            f'{badge}<strong style="font-size:0.9rem;color:#0f172a;">{name}</strong></div>'
+            f'<p style="margin:0 0 8px;font-size:0.78rem;color:#475569;line-height:1.45;">{catch}</p>'
+            f'<a href="{url}" target="_blank" rel="nofollow sponsored noopener" '
+            f'class="cta-btn-sm" style="width:100%;text-align:center;">公式サイトを見る →</a>'
+            f'</div>'
+        )
+    return (
+        '<div class="side-card">'
+        f'<h3>🏆 {esc_attr(AREA_NAME)}ランキング</h3>'
+        f'{"".join(items)}'
+        '</div>'
+    )
+
+
+# =====================================================================
+# 会話吹き出しUI・出現順ラベル補完（SVG色コード判定を完全廃止）
+# =====================================================================
+def generate_speech_bubble_dialogue(
+    seeker_text: str = "【ここに悩み・疑問文を記述】",
+    editor_text: str = "【ここにプロ視点の具体的アドバイスを記述】",
+) -> str:
+    seeker_icon = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="48" height="48" '
+        'style="flex-shrink:0;border-radius:50%;background:#f1f5f9;border:2px solid #cbd5e1;">'
+        '<circle cx="32" cy="28" r="18" fill="#fde68a"/>'
+        '<circle cx="25" cy="24" r="3" fill="#374151"/>'
+        '<circle cx="39" cy="24" r="3" fill="#374151"/>'
+        '<path d="M22 38 Q32 46 42 38" stroke="#374151" stroke-width="2.5" fill="none" stroke-linecap="round"/>'
+        '</svg>'
+    )
+    advisor_icon = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="48" height="48" '
+        'style="flex-shrink:0;border-radius:50%;background:#dcfce7;border:2px solid #16a34a;">'
+        '<circle cx="32" cy="26" r="16" fill="#86efac"/>'
+        '<path d="M16 52 Q32 38 48 52 Z" fill="#1e3a8a"/>'
+        '<circle cx="26" cy="22" r="2.5" fill="#166534"/>'
+        '<circle cx="38" cy="22" r="2.5" fill="#166534"/>'
+        '<path d="M24 34 Q32 38 40 34" stroke="#166534" stroke-width="2.5" fill="none" stroke-linecap="round"/>'
+        '</svg>'
+    )
+    block = (
+        '<div class="dialogue-block" style="margin:28px 0;">'
+        '<div style="display:flex;gap:12px;align-items:flex-start;margin-bottom:18px;">'
+        f'{seeker_icon}'
+        '<div style="flex:1;background:#f8fafc;border:1px solid #e2e8f0;border-radius:16px;'
+        'padding:14px 16px;position:relative;box-shadow:0 2px 8px rgba(0,0,0,0.04);">'
+        f'<strong style="color:#475569;font-size:0.85rem;display:block;margin-bottom:4px;">{esc_attr(SEEKER_PERSONA_TITLE)}</strong>'
+        f'<p style="margin:0;color:#1e293b;font-size:0.9rem;line-height:1.7;">{esc_attr(seeker_text)}</p>'
+        '</div></div>'
+        '<div style="display:flex;gap:12px;align-items:flex-start;flex-direction:row-reverse;">'
+        f'{advisor_icon}'
+        '<div style="flex:1;background:#f0f9ff;border:1px solid #bae6fd;border-left:4px solid #1e3a8a;'
+        'border-radius:16px;padding:14px 16px;position:relative;box-shadow:0 2px 8px rgba(30,58,138,0.06);">'
+        f'<strong style="color:#1e3a8a;font-size:0.85rem;display:block;margin-bottom:4px;">{esc_attr(EDITOR_PERSONA_TITLE)}</strong>'
+        f'<p style="margin:0;color:#1e293b;font-size:0.9rem;line-height:1.7;">{esc_attr(editor_text)}</p>'
+        '</div></div></div>'
+    )
+    return ensure_dialogue_labels(block)
+
+
+def ensure_dialogue_labels(body_html: str) -> str:
+    """
+    SVGの色コード判定を完全に廃止し、会話ブロック内の出現順番
+    （1個目=求職者、2個目=編集部、以降交互）で100%確実に縦並びラベルを割り当てる。
+    """
+    if not body_html:
+        return body_html
+
+    container_style = (
+        "width:56px;flex-shrink:0;display:flex;flex-direction:column;align-items:center;"
+    )
+    seeker_label_style = (
+        "font-size:0.72rem;font-weight:bold;color:#475569;text-align:center;"
+        "margin-top:4px;line-height:1.2;white-space:nowrap;"
+    )
+    editor_label_style = (
+        "font-size:0.72rem;font-weight:bold;color:#1e3a8a;text-align:center;"
+        "margin-top:4px;line-height:1.2;white-space:nowrap;"
+    )
+
+    # 既存の不揃いなロールラベルspanを除去して正規化
+    cleaned = re.sub(
+        r'<span\b[^>]*>\s*(?:求職者|編集部アドバイザー|編集部)\s*</span>',
+        "",
+        body_html,
+        flags=re.DOTALL,
+    )
+
+    # すでに縦並びラッパーdivがある場合でも二重ラップを避けるため、出現順にラベルだけ付与
+    counter = {"idx": 0}
+
+    def _assign_by_order(match: re.Match[str]) -> str:
+        svg_html = match.group(0)
+        order = counter["idx"]
+        counter["idx"] += 1
+        # 1個目(0)=求職者, 2個目(1)=編集部, 以降交互
+        if order % 2 == 0:
+            role_text = SEEKER_LABEL_SHORT
+            label_style = seeker_label_style
+        else:
+            role_text = EDITOR_LABEL_SHORT
+            label_style = editor_label_style
+        return (
+            f'<div class="dialogue-avatar" style="{container_style}">'
+            f"{svg_html}"
+            f'<span style="{label_style}">{role_text}</span>'
+            f"</div>"
+        )
+
+    # 既存のdialogue-avatarラッパーがあれば外してから再割り当て（べき等性を保証）
+    cleaned = re.sub(
+        r'<div\b[^>]*class="dialogue-avatar"[^>]*>\s*(<svg\b[^>]*>.*?</svg>)\s*</div>',
+        r"\1",
+        cleaned,
+        flags=re.DOTALL,
+    )
+    return re.sub(r"<svg\b[^>]*>.*?</svg>", _assign_by_order, cleaned, flags=re.DOTALL)
+
+
+# =====================================================================
+# 比較棒グラフ・カテゴリ判定・メタ情報バー・E-E-A-Tボックス
+# =====================================================================
+def generate_comparison_bar_chart(title: str, items: list[tuple[str, int, str]]) -> str:
+    bars = ""
+    for label, pct, note in items:
+        pct_val = max(0, min(100, int(pct)))
+        bars += (
+            f'<div style="margin-bottom:14px;">'
+            f'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">'
+            f'<span style="font-weight:bold;color:#1e293b;font-size:0.9rem;">{esc_attr(label)}</span>'
+            f'<span style="color:#1e3a8a;font-weight:bold;font-size:0.9rem;">{pct_val}%</span></div>'
+            f'<div style="height:14px;background:#e2e8f0;border-radius:7px;overflow:hidden;">'
+            f'<div style="width:{pct_val}%;height:100%;background:linear-gradient(90deg,#1e3a8a 0%,#2563eb 100%);border-radius:7px;"></div></div>'
+            f'<p style="margin:4px 0 0;font-size:0.78rem;color:#64748b;">{esc_attr(note)}</p></div>'
+        )
+    return (
+        f'<div class="comparison-chart" style="background:#ffffff;border:1px solid #e2e8f0;'
+        f'border-radius:12px;padding:20px;margin:24px 0;box-shadow:0 2px 8px rgba(0,0,0,0.04);">'
+        f'<h3 style="margin:0 0 16px;font-size:1.05rem;color:#1e3a8a;'
+        f'border-bottom:2px solid #e2e8f0;padding-bottom:10px;">📊 {esc_attr(title)}</h3>'
+        f"{bars}</div>"
+    )
+
+
+def get_category_label(title: str) -> str:
+    t = title.lower()
+    if any(w in t for w in ["エージェント", "サイト", "比較", "おすすめ"]):
+        return "エージェント比較"
+    if any(w in t for w in ["年収", "給与", "相場", "手取り"]):
+        return "年収・給与相場"
+    if any(w in t for w in ["面接", "職務経歴書", "履歴書", "志望動機", "選考"]):
+        return "書類・面接対策"
+    if any(w in t for w in ["天神", "博多", "北九州", "福岡", "uターン", "iターン"]):
+        return "福岡エリア動向"
+    if any(w in t for w in ["20代", "30代", "未経験", "キャリア", "女性"]):
+        return "キャリア戦略"
+    return "転職ノウハウ"
+
+
+def build_article_meta_bar(title: str, date_str: str, body_html: str, update_str: str = "") -> str:
+    cat = get_category_label(title)
+    text_only = re.sub(r"<[^>]+>", "", body_html or "")
+    read_min = max(1, (len(text_only) + 599) // 600)
+    update_part = f" / 更新日: {esc_attr(update_str)}" if update_str else ""
+    author_name = esc_attr(AUTHOR_PROFILE.get("name", EDITOR_PERSONA_TITLE))
+    return (
+        '<div class="article-meta-bar" style="display:flex;flex-wrap:wrap;gap:12px;'
+        'align-items:center;margin-bottom:16px;padding:12px 16px;background:#f8fafc;'
+        'border:1px solid #e2e8f0;border-radius:8px;font-size:0.85rem;color:#475569;">'
+        f'<span style="background:#1e3a8a;color:#fff;padding:4px 10px;border-radius:4px;'
+        f'font-size:0.75rem;font-weight:bold;">{esc_attr(cat)}</span>'
+        f"<span>公開日: {esc_attr(date_str)}{update_part}</span>"
+        f"<span>読了目安: 約{read_min}分</span>"
+        f"<span>執筆・監修: {author_name}</span>"
+        "</div>"
+    )
+
+
+def build_author_policy_box() -> str:
+    """config.py の AUTHOR_PROFILE（運営者情報・評価基準・PR表記・免責）を記事末尾に出力する。"""
+    name = esc_attr(AUTHOR_PROFILE.get("name", EDITOR_PERSONA_TITLE))
+    specialty = esc_attr(AUTHOR_PROFILE.get("specialty", ""))
+    desc = esc_attr(AUTHOR_PROFILE.get("description", ""))
+    policy = esc_attr(AUTHOR_PROFILE.get("editorial_policy", ""))
+    pr = esc_attr(AUTHOR_PROFILE.get("pr_disclosure", ""))
+    disclaimer = esc_attr(AUTHOR_PROFILE.get("disclaimer", ""))
+    reviewed = esc_attr(AUTHOR_PROFILE.get("last_reviewed_note", ""))
+    return (
+        '<section class="author-policy-box" style="margin:26px 0;padding:18px;background:#f8fafc;'
+        'border:1px solid #cbd5e1;border-radius:10px;font-size:0.85rem;color:#334155;line-height:1.7;">'
+        f'<h3 style="margin:0 0 10px;font-size:1rem;color:#1e3a8a;border-bottom:1px solid #cbd5e1;padding-bottom:6px;">'
+        f"📝 運営者情報・評価基準・編集方針</h3>"
+        f'<p style="margin:0 0 6px;"><strong>運営・監修：</strong>{name}</p>'
+        f'<p style="margin:0 0 6px;"><strong>専門領域：</strong>{specialty}</p>'
+        f'<p style="margin:0 0 8px;">{desc}</p>'
+        f'<p style="margin:0 0 6px;"><strong>評価基準・編集方針：</strong>{policy}</p>'
+        f'<p style="margin:0 0 6px;"><strong>広告・PR表記：</strong>{pr}</p>'
+        f'<p style="margin:0;"><strong>免責事項：</strong>{disclaimer} {reviewed}</p>'
+        "</section>"
+    )
+
+
+# =====================================================================
+# 重複排除・関連記事・共通レイアウト
+# =====================================================================
+def deduplicate_articles(articles: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """URL（path / repo_url）またはタイトルが重複する記事を自動除外する。"""
+    seen_urls: set[str] = set()
+    seen_titles: set[str] = set()
+    unique: list[dict[str, Any]] = []
+    for art in articles or []:
+        if not isinstance(art, dict):
+            continue
+        title = re.sub(r"\s+", " ", str(art.get("title") or "").strip()).lower()
+        path = str(art.get("path") or "").strip().lower()
+        repo_url = str(art.get("repo_url") or "").strip().lower()
+        if not title or not path:
+            continue
+        if path in seen_urls or (repo_url and repo_url in seen_urls) or title in seen_titles:
+            continue
+        seen_urls.add(path)
+        if repo_url:
+            seen_urls.add(repo_url)
+        seen_titles.add(title)
+        unique.append(art)
+    return unique
+
+
+def get_related_html(curr_title: str, curr_path: str, db: list[dict[str, Any]], prefix: str = "../") -> str:
+    deduped = deduplicate_articles(db)
+    words = [t.lower() for t in TAGS_LIST] + [
+        AREA_NAME.lower(), "転職", "福岡", "天神", "博多", "北九州", "年収", "面接", "エージェント"
+    ]
+    hits = [w for w in words if w in curr_title.lower()]
+    pool = [x for x in deduped if x.get("path") != curr_path]
+    scored = []
+    for x in pool:
+        tl = str(x.get("title") or "").lower()
+        sc = sum(1 for w in hits if w in tl)
+        scored.append((sc, x))
+    scored.sort(key=lambda pair: pair[0], reverse=True)
+    picks = [x for _, x in scored[:3]]
+    if not picks:
+        return ""
+    lis = "".join(
+        f'<li style="margin-bottom:8px;">'
+        f'<a href="{esc_attr(prefix + x["path"])}" style="color:#2563eb;text-decoration:none;">'
+        f'{esc_attr(x["title"])}</a></li>'
+        for x in picks
+    )
+    return (
+        '<div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;'
+        'padding:16px;margin:20px 0;box-shadow:0 1px 3px rgba(0,0,0,0.05);">'
+        '<h3 style="margin:0 0 10px;font-size:1rem;color:#1e3a8a;border:none;padding:0;">🔗 関連記事</h3>'
+        f'<ul style="margin:0;padding-left:18px;">{lis}</ul></div>'
+    )
+
+
+def _render_shell(
+    page_title: str,
+    meta_desc: str,
+    main_html: str,
+    prefix: str = "",
+    rel_path: str = "",
+    is_article: bool = False,
+    extra_head_html: str = "",
+    extra_script_html: str = "",
+) -> str:
+    """全ページ共通のHTMLシェル（濃紺ヘッダー・サイドバー・フッター）を生成する。"""
+    ogp = build_ogp_tags(page_title, meta_desc, rel_path=rel_path, is_article=is_article)
+    d1_file = esc_attr(DICT_1.get("html_file", "glossary.html"))
+    d2_file = esc_attr(DICT_2.get("html_file", "ai-dict.html"))
+    author_name = esc_attr(AUTHOR_PROFILE.get("name", EDITOR_PERSONA_TITLE))
+    sidebar_ranking = build_sidebar_ranking_html()
+    return f"""<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{esc_attr(page_title)}</title>
+<meta name="description" content="{esc_attr(meta_desc[:140])}">
+{SVG_FAVICON}
+{ogp}
+{extra_head_html}
+<style>{COMMON_CSS}</style>
+</head>
+<body>
+<header class="site-header">
+  <div class="header-inner">
+    <div class="site-logo"><a href="{prefix}index.html">{esc_attr(SITE_LOGO)}</a></div>
+    <nav class="header-nav">
+      <a href="{prefix}index.html">トップ</a>
+      <a href="{prefix}{d1_file}">{esc_attr(DICT_1.get("title", "転職辞典"))}</a>
+      <a href="{prefix}{d2_file}">{esc_attr(DICT_2.get("title", "業界辞典"))}</a>
+      <a href="{prefix}privacy.html">運営者情報・ポリシー</a>
+    </nav>
+  </div>
+</header>
+<div class="container">
+  <main class="main-card">
+    {main_html}
+  </main>
+  <aside class="sidebar">
+    {sidebar_ranking}
+    <div class="side-card">
+      <h3>📚 2大用語辞典</h3>
+      <ul style="margin:0;padding-left:18px;font-size:0.86rem;line-height:1.9;">
+        <li><a href="{prefix}{d1_file}">{esc_attr(DICT_1.get("title", "転職辞典"))}</a></li>
+        <li><a href="{prefix}{d2_file}">{esc_attr(DICT_2.get("title", "業界辞典"))}</a></li>
+      </ul>
+    </div>
+    <div class="side-card">
+      <h3>👤 運営・監修</h3>
+      <p style="margin:0 0 6px;font-weight:700;color:#0f172a;font-size:0.9rem;">{author_name}</p>
+      <p style="margin:0 0 10px;font-size:0.8rem;color:#475569;line-height:1.6;">{esc_attr(AUTHOR_PROFILE.get("description", ""))}</p>
+      <a href="{prefix}privacy.html" style="font-size:0.8rem;">評価基準・プライバシーポリシー →</a>
+    </div>
+  </aside>
+</div>
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div><strong>{esc_attr(SITE_NAME)}</strong>（運営：{author_name}）</div>
+    <div><a href="{prefix}index.html">トップ</a> ｜ <a href="{prefix}{d1_file}">転職辞典</a> ｜ <a href="{prefix}{d2_file}">業界辞典</a> ｜ <a href="{prefix}privacy.html">運営者情報・免責事項</a></div>
+    <div style="font-size:0.75rem;color:#94a3b8;">※当サイトの一部リンクにはアフィリエイト広告（PR）が含まれます。</div>
+  </div>
+</footer>
+{extra_script_html}
+</body>
+</html>"""
+
+
+# =====================================================================
+# 各ページビルダー（記事・TOP・2大用語辞典・privacy.html）
+# =====================================================================
+def build_article_page(
+    title: str,
+    body_html: str,
+    date_str: str,
+    rel_path: str,
+    db: list[dict[str, Any]] | None = None,
+    meta_desc: str = "",
+    update_str: str = "",
+    faq_items: list[dict[str, str]] | None = None,
+) -> str:
+    """個別記事HTMLを生成する（比較早見表・ラベル補完・FAQ・JSON-LD・運営者情報を自動反映）。"""
+    clean_body = ensure_dialogue_labels(body_html)
+    quick_table = build_quick_comparison_table(AGENTS)
+    clean_body = inject_before_first_h2(clean_body, quick_table)
+
+    meta_bar = build_article_meta_bar(title, date_str, clean_body, update_str=update_str)
+    faq_html = build_faq_html(faq_items)
+    author_box = build_author_policy_box()
+    agent_box = get_agent_ranking_html(is_article_page=True)
+    related_html = get_related_html(title, rel_path, db or [], prefix="../")
+
+    article_url = f"{SITE_URL.rstrip('/')}/{rel_path.lstrip('/')}"
+    extra_head = build_json_ld(title, date_str, article_url) + "\n" + build_faq_json_ld(faq_items)
+    desc = meta_desc or re.sub(r"<[^>]+>", "", clean_body)[:120]
+
+    main_html = (
+        f"<h1>{esc_attr(title)}</h1>"
+        f"{meta_bar}"
+        f'<div class="article-body">{clean_body}</div>'
+        f"{faq_html}"
+        f"{author_box}"
+        f"{agent_box}"
+        f"{related_html}"
+        '<div class="back-link"><a href="../index.html">← 記事一覧へ戻る</a></div>'
+    )
+    return _render_shell(
+        page_title=f"{title}｜{SITE_NAME}",
+        meta_desc=desc,
+        main_html=main_html,
+        prefix="../",
+        rel_path=rel_path,
+        is_article=True,
+        extra_head_html=extra_head,
+    )
+
+
+def build_index_page(articles: list[dict[str, Any]]) -> str:
+    """TOPページHTMLを生成する（重複排除・検索0件メッセージ#noresは初期空でJS動的生成）。"""
+    unique_articles = deduplicate_articles(articles)
+    cards: list[str] = []
+    for art in unique_articles:
+        title = str(art.get("title") or "")
+        path = str(art.get("path") or "")
+        date_str = str(art.get("date") or "")
+        cat = get_category_label(title)
+        cards.append(
+            f'<article class="article-card" data-title="{esc_attr(title.lower())}" data-cat="{esc_attr(cat)}">'
+            f'<div style="display:flex;justify-content:space-between;align-items:center;font-size:0.75rem;color:#64748b;">'
+            f'<span style="background:#eff6ff;color:#1e3a8a;padding:2px 8px;border-radius:4px;font-weight:700;">{esc_attr(cat)}</span>'
+            f'<span>{esc_attr(date_str)}</span></div>'
+            f'<h3><a href="{esc_attr(path)}">{esc_attr(title)}</a></h3>'
+            f'</article>'
+        )
+
+    tags_html = '<button class="tag-btn active" type="button" data-filter="">すべて</button>' + "".join(
+        f'<button class="tag-btn" type="button" data-filter="{esc_attr(t.lower())}">{esc_attr(t)}</button>'
+        for t in TAGS_LIST
+    )
+
+    # #nores は初期HTMLにテキストを一切持たせず空コンテナにする（SEOクリーン化）
+    main_html = (
+        f'<h1 style="margin-bottom:8px;">{esc_attr(SITE_NAME)}</h1>'
+        f'<p style="margin:0 0 18px;color:#475569;font-size:0.92rem;">{esc_attr(SITE_DESC)}</p>'
+        '<input id="searchInput" class="search-box" type="search" placeholder="キーワードで記事を検索（例：IT、天神、年収、面接）">'
+        f'<div class="tag-list">{tags_html}</div>'
+        f'<div id="articleGrid" class="article-grid">{"".join(cards)}</div>'
+        '<div id="nores"></div>'
+        f"{get_agent_ranking_html(is_article_page=False)}"
+    )
+
+    js = """<script>
+(function(){
+  var input = document.getElementById('searchInput');
+  var grid = document.getElementById('articleGrid');
+  var nores = document.getElementById('nores');
+  var btns = document.querySelectorAll('.tag-btn');
+  var activeTag = '';
+  function filter(){
+    var q = (input ? input.value : '').trim().toLowerCase();
+    var cards = grid ? grid.querySelectorAll('.article-card') : [];
+    var shown = 0;
+    cards.forEach(function(c){
+      var t = (c.getAttribute('data-title') || '');
+      var cat = (c.getAttribute('data-cat') || '').toLowerCase();
+      var okQ = !q || t.indexOf(q) !== -1 || cat.indexOf(q) !== -1;
+      var okT = !activeTag || t.indexOf(activeTag) !== -1 || cat.indexOf(activeTag) !== -1;
+      var vis = okQ && okT;
+      c.style.display = vis ? '' : 'none';
+      if (vis) shown++;
+    });
+    if (nores) {
+      nores.textContent = (shown === 0 && (q || activeTag))
+        ? '該当する記事が見つかりませんでした。別のキーワードをお試しください。'
+        : '';
+      nores.style.padding = nores.textContent ? '20px' : '0';
+      nores.style.textAlign = 'center';
+      nores.style.color = '#64748b';
+    }
+  }
+  if (input) input.addEventListener('input', filter);
+  btns.forEach(function(b){
+    b.addEventListener('click', function(){
+      btns.forEach(function(x){ x.classList.remove('active'); });
+      b.classList.add('active');
+      activeTag = b.getAttribute('data-filter') || '';
+      filter();
+    });
+  });
+})();
+</script>"""
+
+    return _render_shell(
+        page_title=SITE_NAME,
+        meta_desc=SITE_DESC,
+        main_html=main_html,
+        prefix="",
+        rel_path="",
+        is_article=False,
+        extra_script_html=js,
+    )
+
+
+def build_dictionary_page(dict_conf: dict[str, Any], terms: list[dict[str, Any]]) -> str:
+    """2大用語辞典ページ（glossary.html / ai-dict.html）を生成する。"""
+    title = str(dict_conf.get("title") or "用語辞典")
+    desc = str(dict_conf.get("desc") or "")
+    rel_file = str(dict_conf.get("html_file") or "glossary.html")
+    seen_terms: set[str] = set()
+    cards: list[str] = []
+    for item in terms or []:
+        if not isinstance(item, dict):
+            continue
+        term = str(item.get("term") or "").strip()
+        if not term or term.lower() in seen_terms:
+            continue
+        seen_terms.add(term.lower())
+        cat = str(item.get("cat") or "基礎知識")
+        t_desc = str(item.get("desc") or "")
+        cards.append(
+            f'<div class="dict-card">'
+            f'<div style="font-size:0.75rem;color:#1e3a8a;font-weight:700;margin-bottom:4px;">{esc_attr(cat)}</div>'
+            f'<h3 style="margin:0 0 6px;border:none;padding:0;font-size:1.05rem;">{esc_attr(term)}</h3>'
+            f'<p style="margin:0;font-size:0.9rem;color:#334155;">{esc_attr(t_desc)}</p>'
+            f'</div>'
+        )
+    main_html = (
+        f"<h1>{esc_attr(title)}</h1>"
+        f'<p style="margin:0 0 18px;color:#475569;font-size:0.92rem;">{esc_attr(desc)}</p>'
+        f'{"".join(cards)}'
+        '<div class="back-link"><a href="index.html">← トップページへ戻る</a></div>'
+    )
+    return _render_shell(
+        page_title=f"{title}｜{SITE_NAME}",
+        meta_desc=desc or SITE_DESC,
+        main_html=main_html,
+        prefix="",
+        rel_path=rel_file,
+        is_article=False,
+    )
+
+
+def build_privacy_page() -> str:
+    """運営者情報・評価基準・プライバシーポリシーページ（privacy.html）を生成する。"""
+    author_box = build_author_policy_box()
+    main_html = (
+        "<h1>運営者情報・評価基準・プライバシーポリシー</h1>"
+        f"{author_box}"
+        "<h2>プライバシーポリシー</h2>"
+        "<p>当サイトでは、サイト利用状況の把握および品質向上のためにアクセス解析ツールを利用する場合があります。"
+        "収集されるデータは匿名であり、個人を特定するものではありません。</p>"
+        "<h2>広告配信・アフィリエイトプログラムについて</h2>"
+        f"<p>{esc_attr(AUTHOR_PROFILE.get('pr_disclosure', ''))}</p>"
+        "<h2>免責事項</h2>"
+        f"<p>{esc_attr(AUTHOR_PROFILE.get('disclaimer', ''))}</p>"
+        '<div class="back-link"><a href="index.html">← トップページへ戻る</a></div>'
+    )
+    return _render_shell(
+        page_title=f"運営者情報・プライバシーポリシー｜{SITE_NAME}",
+        meta_desc=f"{SITE_NAME}の運営者情報、評価基準、編集方針、プライバシーポリシー、免責事項。",
+        main_html=main_html,
+        prefix="",
+        rel_path="privacy.html",
+        is_article=False,
+    )
