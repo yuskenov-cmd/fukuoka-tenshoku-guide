@@ -291,6 +291,113 @@ a { color: #2563eb; }
   padding: 14px 16px;
   margin-bottom: 12px;
 }
+.specialized-box {
+  background: #f8fafc;
+  border: 2px dashed #94a3b8;
+  border-radius: 10px;
+  padding: 18px;
+  margin-top: 20px;
+}
+.specialized-badge {
+  background: #0f766e;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.72rem;
+  padding: 2px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.diag-widget {
+  background: linear-gradient(180deg, #f8fafc 0%, #eff6ff 100%);
+  border: 2px solid #bfdbfe;
+  border-radius: 12px;
+  padding: 18px 20px;
+  margin: 18px 0 22px;
+  box-shadow: 0 3px 10px rgba(30, 58, 138, 0.06);
+}
+.diag-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.diag-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #1e3a8a;
+}
+.diag-progress {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #1e3a8a;
+  background: #dbeafe;
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+.diag-step {
+  margin-bottom: 14px;
+}
+.diag-question {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 8px;
+}
+.diag-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 8px;
+}
+.diag-opt-btn {
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  color: #1e293b;
+  border-radius: 8px;
+  padding: 9px 12px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.18s ease;
+}
+.diag-opt-btn:hover {
+  border-color: #1e3a8a;
+  background: #f1f5f9;
+}
+.diag-opt-btn.selected {
+  background: #1e3a8a;
+  color: #ffffff;
+  border-color: #1e3a8a;
+  box-shadow: 0 2px 6px rgba(30, 58, 138, 0.25);
+}
+@keyframes diagFadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.diag-result {
+  display: none;
+  background: #ffffff;
+  border: 2px solid #16a34a;
+  border-radius: 10px;
+  padding: 16px;
+  margin-top: 12px;
+  animation: diagFadeIn 0.35s ease;
+}
+.diag-result.is-visible { display: block; }
+.diag-reset-btn {
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 7px 14px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.diag-reset-btn:hover { background: #e2e8f0; }
 </style>
 </head>
 <body>
@@ -307,14 +414,46 @@ a { color: #2563eb; }
 </header>
 <div class="container">
   <main class="main-card">
-    <h1>福岡の女性キャリア転職：博多・天神でライフイベントと年収アップを両立する働き方戦略</h1><div class="article-meta-bar" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:16px;padding:12px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:0.85rem;color:#475569;"><span style="background:#1e3a8a;color:#fff;padding:4px 10px;border-radius:4px;font-size:0.75rem;font-weight:bold;">年収・給与相場</span><span>公開日: 2026-12-23</span><span>読了目安: 約8分</span><span>執筆・監修: 福岡キャリア編集部</span></div><div class="article-body"><div class="quick-table-wrap"><div style="padding:10px 14px;background:#eff6ff;border-bottom:1px solid #bfdbfe;font-size:0.88rem;font-weight:700;color:#1e3a8a;">⚡ 結論ファースト：福岡県（天神・博多・北九州）おすすめ比較早見表（PR）</div><table class="quick-table"><thead><tr><th>エージェント</th><th>特徴</th><th>おすすめな人</th><th style="text-align:center;">公式</th></tr></thead><tbody><tr><td><span style="background:linear-gradient(135deg,#fbbf24 0%,#f59e0b 100%);color:#fff;font-weight:bold;font-size:0.7rem;padding:2px 8px;border-radius:999px;box-shadow:0 2px 4px rgba(251,191,36,0.4);">1位</span><br><strong>doda（デューダ）福岡</strong></td><td>福岡県内の求人数がトップクラス！地元優良企業からITまで網羅</td><td>20代〜30代・全職種対応・土曜面談OK</td><td style="text-align:center;"><a href="https://doda.jp" target="_blank" rel="nofollow sponsored noopener" class="cta-btn-sm">無料登録 →</a></td></tr><tr><td><span style="background:linear-gradient(135deg,#94a3b8 0%,#64748b 100%);color:#fff;font-weight:bold;font-size:0.7rem;padding:2px 8px;border-radius:999px;box-shadow:0 2px 4px rgba(148,163,184,0.4);">2位</span><br><strong>リクルートエージェント 福岡支社</strong></td><td>転職支援実績No.1！博多駅直結で手厚い書類・面接対策</td><td>年収アップ交渉・ハイクラス〜未経験まで対応</td><td style="text-align:center;"><a href="https://r-agent.com" target="_blank" rel="nofollow sponsored noopener" class="cta-btn-sm">無料登録 →</a></td></tr><tr><td><span style="background:linear-gradient(135deg,#d97706 0%,#b45309 100%);color:#fff;font-weight:bold;font-size:0.7rem;padding:2px 8px;border-radius:999px;box-shadow:0 2px 4px rgba(217,119,6,0.4);flex-shrink:0;white-space:nowrap;">3位</span><br><strong>dodaチャレンジ（パーソルダイバース）</strong></td><td>パーソルグループ運営の特化型転職支援！豊富な非公開求人と手厚いサポート</td><td>専任キャリアアドバイザーによる手厚い書類添削・面接対策・豊富な非公開求人</td><td style="text-align:center;"><a href="https://px.a8.net/svt/ejp?a8mat=4BIWSE+8D9DNE+47GS+5ZU29" target="_blank" rel="nofollow sponsored noopener" class="cta-btn-sm">無料登録 →</a></td></tr></tbody></table></div>
-<h2>福岡の女性転職市場で今起きている変化と求められるスキル</h2><p>東京一極集中から、地方でのキャリア形成へとシフトする女性が増えています。特に福岡市（天神・博多エリア）は、ベンチャー企業から外資系、グローバル展開する地元企業まで、女性の管理職登用や柔軟な働き方を推進する企業が急増しています。</p><h3>天神・博多エリアにおける女性の年収相場と職種別傾向</h3><p>一般的に地方都市は東京に比べて年収が下がると言われがちですが、天神・博多のオフィス街では専門性を活かせる職種（Webマーケティング、IT企画、英語力を活かすグローバル営業など）において、東京の水準と遜色ない求人が増えています。</p><ul><li><strong>IT・Web業界：</strong>リモートワーク導入率が高く、子育てと両立しながら年収500万円以上を目指しやすい</li><li><strong>サービス・観光・不動産：</strong>インバウンド需要の回復に伴い、マネジメント層での採用が活発</li><li><strong>専門商社・メーカー：</strong>転勤が少ないエリア限定正社員でありながら、総合職並みの給与水準を維持する企業が増加</li></ul><h2>ライフイベントとキャリアを両立させる3ステップ</h2><p>福岡で無理なく年収を上げながら働き続けるための具体的なロードマップを3つのステップで解説します。</p><div style="background: #f4f6f8; padding: 20px; border-radius: 8px; margin: 20px 0;"><h4>ステップ1：現職のスキル棚卸しとローカル市場での需要把握</h4><p>東京や他都市で培った折衝力、デジタルスキル、プロジェクト管理経験が、福岡のどの業界で不足しているかを分析します。</p><h4>ステップ2：柔軟な働き方（リモート・時短）と評価制度のすり合わせ</h4><p>福利厚生だけでなく、「成果で評価される人事制度」があるかを面接で必ず確認しましょう。</p><h4>ステップ3：地域密着型エージェントを活用した非公開求人の獲得</h4><p>表に出ていない優良な管理職・企画職枠の求人をピンポイントで紹介してもらうことが成功の鍵です。</p></div><h2>編集部アドバイス：福岡の女性転職で失敗しないための視点</h2><div style="background: #eef2f7; border-left: 4px solid #0056b3; padding: 15px; margin: 20px 0;"><p style="margin: 0; font-weight: bold; color: #0056b3;">編集部アドバイス</p><p style="margin: 5px 0 0 0;">「アットホームで働きやすい」という言葉の裏に、古い評価制度が隠れていないか注意が必要です。面接では必ず「直近3年間の女性管理職比率」や「産休・育休からの復帰率」だけでなく、「復帰後のキャリアパス」まで具体的に質問することをおすすめします。</p></div><h2>メリット・デメリット比較：地元企業 vs 東京資本の進出企業</h2><table><thead><tr><th>比較項目</th><th>福岡の地元有力企業</th><th>東京資本の支社・進出企業</th></tr></thead><tbody><tr><td><strong>年収水準</strong></td><td>安定しているが昇給スピードは緩やかな傾向</td><td>東京基準の給与体系が多く高年収を狙いやすい</td></tr><tr><td><strong>働きやすさ</strong></td><td>地域に根ざした手厚いサポートやアットホームな社風</td><td>成果主義が強く、柔軟な働き方が導入されている一方プレッシャーも</td></tr><tr><td><strong>キャリアパス</strong></td><td>経営陣との距離が近く、幅広い業務に関われる</td><td>専門特化した職務が多く、特定分野のスキルを深く磨ける</td></tr></tbody></table><h2>リアルな転職者インタビュー：天神で年収アップを果たしたAさんの場合</h2><div style="display: flex; margin: 15px 0;"><div style="width: 60px; font-weight: bold;">Aさん</div><div style="flex: 1; background: #fafafa; padding: 10px; border-radius: 5px;">東京のIT企業から福岡のWeb制作会社へマーケティング職として転職しました。年収は維持できたうえに、通勤時間がなくなり自分の時間が圧倒的に増えました！</div></div><div style="display: flex; margin: 15px 0;"><div style="width: 60px; font-weight: bold;">コンサル</div><div style="flex: 1; background: #e8f4fd; padding: 10px; border-radius: 5px;">素晴らしいですね。福岡では『即戦力×デジタルスキル』を持つ女性の採用ニーズが非常に高いため、交渉次第で条件面も有利に運びやすかった好例です。</div></div><h2>福岡での年収アップ度合い（イメージグラフ）</h2><div style="margin: 20px 0;"><p><strong>職種別の年収アップ実感度（編集部調査）</strong></p><p>IT・Web企画： ████████████ (85%)</p><p>グローバル営業・貿易： ██████████ (70%)</p><p>管理部門（経理・人事）： ████████ (60%)</p><p>販売・サービス店長職： ██████ (45%)</p></div>
+    <h1>福岡の女性キャリア転職：博多・天神でライフイベントと年収アップを両立する働き方戦略</h1><div class="article-meta-bar" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:16px;padding:12px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:0.85rem;color:#475569;"><span style="background:#1e3a8a;color:#fff;padding:4px 10px;border-radius:4px;font-size:0.75rem;font-weight:bold;">年収・給与相場</span><span>公開日: 2026-12-23</span><span>読了目安: 約9分</span><span>執筆・監修: 福岡キャリア編集部</span></div><div class="article-body"><div class="quick-table-wrap"><div style="padding:10px 14px;background:#eff6ff;border-bottom:1px solid #bfdbfe;font-size:0.88rem;font-weight:700;color:#1e3a8a;">⚡ 結論ファースト：福岡県（天神・博多・北九州）おすすめ比較早見表（総合上位3社・PR）</div><table class="quick-table"><thead><tr><th>エージェント</th><th>特徴</th><th>おすすめな人</th><th style="text-align:center;">公式</th></tr></thead><tbody><tr><td><span style="background:linear-gradient(135deg,#fbbf24 0%,#f59e0b 100%);color:#fff;font-weight:bold;font-size:0.7rem;padding:2px 8px;border-radius:999px;box-shadow:0 2px 4px rgba(251,191,36,0.4);">1位</span><br><strong>doda（デューダ）福岡</strong></td><td>福岡県内の求人数がトップクラス！地元優良企業からITまで網羅</td><td>20代〜30代・全職種対応・土曜面談OK</td><td style="text-align:center;"><a href="https://doda.jp" target="_blank" rel="nofollow sponsored noopener" class="cta-btn-sm">無料登録 →</a></td></tr><tr><td><span style="background:linear-gradient(135deg,#94a3b8 0%,#64748b 100%);color:#fff;font-weight:bold;font-size:0.7rem;padding:2px 8px;border-radius:999px;box-shadow:0 2px 4px rgba(148,163,184,0.4);">2位</span><br><strong>リクルートエージェント 福岡支社</strong></td><td>転職支援実績No.1！博多駅直結で手厚い書類・面接対策</td><td>年収アップ交渉・ハイクラス〜未経験まで対応</td><td style="text-align:center;"><a href="https://r-agent.com" target="_blank" rel="nofollow sponsored noopener" class="cta-btn-sm">無料登録 →</a></td></tr></tbody></table></div>
+<h2>福岡の女性転職市場で今起きている変化と求められるスキル</h2><p>東京一極集中から、地方でのキャリア形成へとシフトする女性が増えています。特に福岡市（天神・博多エリア）は、ベンチャー企業から外資系、グローバル展開する地元企業まで、女性の管理職登用や柔軟な働き方を推進する企業が急増しています。</p><h3>天神・博多エリアにおける女性の年収相場と職種別傾向</h3><p>一般的に地方都市は東京に比べて年収が下がると言われがちですが、天神・博多のオフィス街では専門性を活かせる職種（Webマーケティング、IT企画、英語力を活かすグローバル営業など）において、東京の水準と遜色ない求人が増えています。</p><ul><li><strong>IT・Web業界：</strong>リモートワーク導入率が高く、子育てと両立しながら年収500万円以上を目指しやすい</li><li><strong>サービス・観光・不動産：</strong>インバウンド需要の回復に伴い、マネジメント層での採用が活発</li><li><strong>専門商社・メーカー：</strong>転勤が少ないエリア限定正社員でありながら、総合職並みの給与水準を維持する企業が増加</li></ul><section class="diag-widget" id="diagArticle_articles_2026-12-23-5_html" data-diag-widget="1" aria-label="3問タップ転職エージェント診断">
+  <div class="diag-header">
+    <h3 class="diag-title">🎯 3問タップでわかる！おすすめ転職エージェント診断</h3>
+    <span class="diag-progress" data-role="progress">0 / 3 問回答中</span>
+  </div>
+  <div class="diag-step" data-q="q1">
+    <div class="diag-question">Q1. 年齢・キャリアステージを教えてください</div>
+    <div class="diag-options">
+      <button type="button" class="diag-opt-btn" data-q="q1" data-val="young">20代・第二新卒</button>
+      <button type="button" class="diag-opt-btn" data-q="q1" data-val="mid">30代・キャリアアップ</button>
+      <button type="button" class="diag-opt-btn" data-q="q1" data-val="senior">40代以上・管理職</button>
+    </div>
+  </div>
+  <div class="diag-step" data-q="q2">
+    <div class="diag-question">Q2. 転職で最も重視するポイントは？</div>
+    <div class="diag-options">
+      <button type="button" class="diag-opt-btn" data-q="q2" data-val="income">年収アップ・大手</button>
+      <button type="button" class="diag-opt-btn" data-q="q2" data-val="support">未経験・手厚いサポート</button>
+      <button type="button" class="diag-opt-btn" data-q="q2" data-val="balance">福岡定着・ワークライフバランス</button>
+    </div>
+  </div>
+  <div class="diag-step" data-q="q3">
+    <div class="diag-question">Q3. 希望勤務エリアはどこですか？</div>
+    <div class="diag-options">
+      <button type="button" class="diag-opt-btn" data-q="q3" data-val="tenjin">天神・博多</button>
+      <button type="button" class="diag-opt-btn" data-q="q3" data-val="kitakyushu">北九州</button>
+      <button type="button" class="diag-opt-btn" data-q="q3" data-val="kyushu">久留米・その他九州</button>
+    </div>
+  </div>
+  <div class="diag-result" data-role="result" aria-live="polite"></div>
+  <script type="application/json" data-role="agents">[{"name": "doda（デューダ）福岡", "catch": "福岡県内の求人数がトップクラス！地元優良企業からITまで網羅", "strong": "20代〜30代・全職種対応・土曜面談OK", "url": "https://doda.jp", "btn": "【完全無料】dodaで福岡の非公開求人を見る →"}, {"name": "リクルートエージェント 福岡支社", "catch": "転職支援実績No.1！博多駅直結で手厚い書類・面接対策", "strong": "年収アップ交渉・ハイクラス〜未経験まで対応", "url": "https://r-agent.com", "btn": "【完全無料】リクルートエージェントに相談する →"}]</script>
+</section>
+<h2>ライフイベントとキャリアを両立させる3ステップ</h2><p>福岡で無理なく年収を上げながら働き続けるための具体的なロードマップを3つのステップで解説します。</p><div style="background: #f4f6f8; padding: 20px; border-radius: 8px; margin: 20px 0;"><h4>ステップ1：現職のスキル棚卸しとローカル市場での需要把握</h4><p>東京や他都市で培った折衝力、デジタルスキル、プロジェクト管理経験が、福岡のどの業界で不足しているかを分析します。</p><h4>ステップ2：柔軟な働き方（リモート・時短）と評価制度のすり合わせ</h4><p>福利厚生だけでなく、「成果で評価される人事制度」があるかを面接で必ず確認しましょう。</p><h4>ステップ3：地域密着型エージェントを活用した非公開求人の獲得</h4><p>表に出ていない優良な管理職・企画職枠の求人をピンポイントで紹介してもらうことが成功の鍵です。</p></div><h2>編集部アドバイス：福岡の女性転職で失敗しないための視点</h2><div style="background: #eef2f7; border-left: 4px solid #0056b3; padding: 15px; margin: 20px 0;"><p style="margin: 0; font-weight: bold; color: #0056b3;">編集部アドバイス</p><p style="margin: 5px 0 0 0;">「アットホームで働きやすい」という言葉の裏に、古い評価制度が隠れていないか注意が必要です。面接では必ず「直近3年間の女性管理職比率」や「産休・育休からの復帰率」だけでなく、「復帰後のキャリアパス」まで具体的に質問することをおすすめします。</p></div><h2>メリット・デメリット比較：地元企業 vs 東京資本の進出企業</h2><table><thead><tr><th>比較項目</th><th>福岡の地元有力企業</th><th>東京資本の支社・進出企業</th></tr></thead><tbody><tr><td><strong>年収水準</strong></td><td>安定しているが昇給スピードは緩やかな傾向</td><td>東京基準の給与体系が多く高年収を狙いやすい</td></tr><tr><td><strong>働きやすさ</strong></td><td>地域に根ざした手厚いサポートやアットホームな社風</td><td>成果主義が強く、柔軟な働き方が導入されている一方プレッシャーも</td></tr><tr><td><strong>キャリアパス</strong></td><td>経営陣との距離が近く、幅広い業務に関われる</td><td>専門特化した職務が多く、特定分野のスキルを深く磨ける</td></tr></tbody></table><h2>リアルな転職者インタビュー：天神で年収アップを果たしたAさんの場合</h2><div style="display: flex; margin: 15px 0;"><div style="width: 60px; font-weight: bold;">Aさん</div><div style="flex: 1; background: #fafafa; padding: 10px; border-radius: 5px;">東京のIT企業から福岡のWeb制作会社へマーケティング職として転職しました。年収は維持できたうえに、通勤時間がなくなり自分の時間が圧倒的に増えました！</div></div><div style="display: flex; margin: 15px 0;"><div style="width: 60px; font-weight: bold;">コンサル</div><div style="flex: 1; background: #e8f4fd; padding: 10px; border-radius: 5px;">素晴らしいですね。福岡では『即戦力×デジタルスキル』を持つ女性の採用ニーズが非常に高いため、交渉次第で条件面も有利に運びやすかった好例です。</div></div><h2>福岡での年収アップ度合い（イメージグラフ）</h2><div style="margin: 20px 0;"><p><strong>職種別の年収アップ実感度（編集部調査）</strong></p><p>IT・Web企画： ████████████ (85%)</p><p>グローバル営業・貿易： ██████████ (70%)</p><p>管理部門（経理・人事）： ████████ (60%)</p><p>販売・サービス店長職： ██████ (45%)</p></div>
 <h2>エリア別に見る求人動向：天神・博多・北九州の強みと特徴</h2><p>福岡県内でキャリアアップとライフイベントの両立を目指す際、主要エリアの産業構造や企業カルチャーの違いを深く理解しておくことが成功の鍵となります。天神、博多、北九州の3エリアはそれぞれ独自の魅力と求人傾向を持っており、ご自身の志向やライフステージに合わせた選択が可能です。</p><h3>1. 天神エリア：Web・IT・スタートアップと先進的カルチャーの拠点</h3><p>「天神ビッグバン」による再開発が急ピッチで進む天神エリアは、IT・Web関連企業や新興スタートアップ、各種クリエイティブ企業が高密度で集積しています。このエリアの特徴は、女性管理職の登用やフレキシブルな働き方（フルリモート、スーパーフレックス、短時間正社員制度など）を積極的に導入する先進的な企業が多い点です。成果主義をベースにした透明性の高い評価制度を備えている企業が多く、年齢や性別に関わらずスピード感を持った昇給・昇格が期待できます。特にデジタルマーケティング、Webディレクション、SaaSプロダクトのカスタマーサクセスといった職種において、東京水準と同等の高年収求人が多数生まれています。自主体性を持ち、変化を楽しみながらスキルを磨きたい女性にとって最適なエリアです。</p><h3>2. 博多エリア：大手・外資系支社、金融・商社が集中する高年収ゾーン</h3><p>「博多コネクティッド」の推進により国際ビジネス都市としての機能を向上させている博多エリアは、東京や大阪に本社を置く大手企業の九州支社、外資系コンサルティングファーム、大手金融機関、総合商社などが集中しています。こうした拠点企業の多くは、全国基準の手厚い福利厚生や評価体系が整っており、産休・育休の取得率はもちろん、復帰後のキャリアフォロー体制も充実しています。福岡県内でもトップクラスの年収水準を狙えるエリアであり、ワークライフバランスを保ちながら安定して長期的なキャリアを構築したい女性に最適です。具体的な職種としては、事業開発、法人営業、コーポレート機能（人事・労務・法務・財務経理）などのプロフェッショナル人材のニーズが高く推移しています。</p><h3>3. 北九州エリア：製造・エネルギー・医療福祉とスマートシティ構想の連携</h3><p>北九州市（小倉・黒崎エリアなど）は、歴史あるものづくり産業の基盤を生かしつつ、近年は環境・SDGs分野、医療・介護テクノロジー、スマートシティ構想に関連するデジタル化投資を活発に行っています。地元有力メーカーの管理部門や、自治体・教育機関と連携した先進プロジェクトの推進職、物流・エネルギー分野での総合職求人が豊富です。福岡市内と比較して住宅コストや生活費を大幅に抑えられるメリットがあり、職住近接による時間的ゆとりを確保しやすいのが魅力です。ワークライフバランスや生活の質（QOL）を重要視しながら、地域社会や産業基盤の発展に直接貢献するやりがいのある仕事を見つけることができます。最近では小倉駅周辺を中心に、週数回のリモートワークを取り入れたハイブリッド勤務が可能な企業も増加傾向にあります。</p><h2>福岡で年収アップと働きやすさを両立させる職種別実践戦略</h2><p>福岡の転職市場において、年収を引き上げながら長期的に活躍し続けるための職種別アプローチ法を解説します。</p><h3>IT・Web系職種（PM・ディレクター・マーケター）</h3><p>福岡市は「国家戦略特区」としてのスタートアップ支援施策を長年実施してきた実績があり、IT系・Web系職種は恒常的な人材不足にあります。特に「プロジェクトマネジメント（PM）」「データアナリスト」「Webマーケター」「プロダクトマネージャー」の経験者は希少価値が高く、年収500万円〜800万円規模の提示を受けるケースも珍しくありません。女性のキャリア継続に対する理解がある経営陣も多く、育児中の短時間勤務やフルリモートワークを活用しながら、専門性を発揮して高年収を維持できる代表的な職種です。</p><h3>コーポレート職（経理・財務・人事・法務・経営企画）</h3><p>地場有力企業や上場準備（IPO）を進める地元ベンチャー企業において、バックオフィス全般を強固にする管理部門の人材ニーズが急増しています。単なる定型業務を行う事務職ではなく、「経営陣の意思決定をサポートし、組織を成長させる実務・マネジメント能力」が評価されます。決算業務、採用計画立案、労務制度改定などの実務経験があれば、地場企業であっても年収450万円〜650万円以上を目指せます。業務のIT化やアウトソーシング化が進んでいるため残業時間が発生しにくく、産休・育休後の職場復帰が非常にスムーズに行える利点もあります。</p><h3>法人営業・カスタマーサクセス（BtoBサービス）</h3><p>SaaSや人材サービス、広告、コンサルティングなどの無形商材を扱うBtoB営業およびカスタマーサクセス職は、天神・博多エリアで最も採用意欲が高い職種の一つです。クライアントのビジネス課題を深く理解し、寄り添いながら伴走するコミュニケーション能力や細やかなフォローアップが評価されるため、女性の強みを十分に生かせます。インセンティブ制度や明確な目標達成基準が設けられているケースが多く、未経験に近い領域からスタートしても、早期に年収500万円以上へ到達しやすい特徴があります。</p><h2>ライフイベントを乗り越える「福岡型ワークライフバランス」の構築</h2><p>コンパクトシティである福岡の都市特性を最大限に活かすことで、キャリアを中断させない理想的なライフスタイルを構築できます。</p><h3>職住近接による時間的創出と子育て環境</h3><p>博多・天神の主要ビジネス街は空港や住宅街と近接しており、地下鉄七隈線の延伸によってアクセス利便性が向上しました。職場の近くや沿線上に住まいを選択することで、通勤時間を往復1時間以内に収めることが容易です。これにより、子どもの保育園送迎や家事時間を十分に確保できるようになり、都市部での勤務でありながら精神的・身体的なゆとりを持って仕事に集中できます。</p><h3>転職時に企業を見極めるためのチェックリスト</h3><ul><li><strong>復職後の具体的なキャリアパス：</strong>単に「産休育休取得率100%」という数字だけでなく、復帰した女性社員がどのようなポジションで活躍しているか、復帰後に評価制度が不利にならないか確認する。</li><li><strong>有給休暇の柔軟性：</strong>半日単位や1時間単位での有給休暇取得制度が導入されており、実際に周囲の社員が気兼ねなく取得できる風土があるか面接で質問する。</li><li><strong>評価基準の実効性：</strong>長時間労働（残業時間）を前提とした評価ではなく、限られた時間内でのアウトプットや成果を正当に評価する仕組みが存在するか見極める。</li></ul><h2>福岡特有の転職ロードマップ：地域密着型エージェントのフル活用</h2><p>福岡で好条件の求人を獲得するには、一般的な大手転職サイトの利用にとどまらず、地域に特化した転職エージェントの活用が不可欠です。地場の非公開求人や、東京から福岡への拠設立ち上げに伴うオープニングスタッフ求人は、エージェント経由で独占的に流通することが多いためです。</p><ul><li><strong>Step 1：</strong>自分のキャリアの棚卸しを行い、「譲れない条件（年収、勤務地、リモート可否）」と「柔軟に対応できる条件」を整理する。</li><li><strong>Step 2：</strong>福岡の市場動向に詳しい地域密着型エージェントおよび大手エージェントの双方に登録し、面談を実施する。</li><li><strong>Step 3：</strong>「天神ビッグバン」「博多コネクティッド」関連求人や地場優良企業の非公開求人をリクエストし、面接対策を二人三脚で進める。</li></ul></div><section class="faq-section" id="faq"><h3 style="margin:0 0 14px;font-size:1.1rem;color:#1e3a8a;border:none;padding:0;">❓ よくある質問（FAQ）</h3><details class="faq-item"><summary><span>Q. 福岡での女性の転職で、年齢によるハンデはありますか？</span></summary><div class="faq-answer">A. 天神・博多エリアでは、年齢よりも「即戦力となる専門スキル」や「マネジメント経験」が重視される傾向が強いため、適切なアプローチを行えば年齢による不利は最小限に抑えられます。</div></details>
 <details class="faq-item"><summary><span>Q. 子育てをしながら天神・博多エリアで働く場合、通勤事情はどう考慮すべきですか？</span></summary><div class="faq-answer">A. 地下鉄空港線・七隈線や西鉄天神大牟田線の沿線に住むことで、天神や博多のオフィスへのアクセスが格段に良くなり、保育園の送り迎えや時短勤務と非常に相性が良くなります。</div></details>
-<details class="faq-item"><summary><span>Q. 30代・40代未経験からでも福岡（天神・博多・北九州）で年収アップを目指せますか？</span></summary><div class="faq-answer">A. 職種を変える完全未経験であっても、これまでの社会人経験（顧客折衝能力、プロジェクト管理、若手の育成経験など）をアピールすることで年収アップや同等水準での転職は十分可能です。特に、店舗販売からカスタマーサクセスへの転身や、一般事務から労務・人事へのシフトなどは、福岡市内の成長企業や北九州の地場メーカーにおいて評価されやすく、成功事例が多く存在します。</div></details></section><section class="author-policy-box" style="margin:26px 0;padding:18px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;font-size:0.85rem;color:#334155;line-height:1.7;"><h3 style="margin:0 0 10px;font-size:1rem;color:#1e3a8a;border-bottom:1px solid #cbd5e1;padding-bottom:6px;">📝 運営者情報・評価基準・編集方針</h3><p style="margin:0 0 6px;"><strong>運営・監修：</strong>福岡キャリア編集部</p><p style="margin:0 0 6px;"><strong>専門領域：</strong>福岡・九州エリアの転職市場・地元企業調査・キャリア支援</p><p style="margin:0 0 8px;">福岡市（天神・博多エリア）を中心に、地元優良企業・ITベンチャーへの転職事情やエージェントの活用法を徹底調査。「後悔しない福岡転職」をテーマに実践的なノウハウを発信中。</p><p style="margin:0 0 6px;"><strong>評価基準・編集方針：</strong>福岡市（天神・博多）および北九州エリアの公開求人動向、採用トレンド、公的統計・各社公式情報をもとに一次情報を確認し、転職者の意思決定に役立つ比較・解説を作成しています。</p><p style="margin:0 0 6px;"><strong>広告・PR表記：</strong>当サイトの一部リンクにはアフィリエイトプログラム（PR）が含まれます。掲載順位や紹介内容は提携の有無のみで決定せず、対応エリア・求人数・サポート体制を比較しています。</p><p style="margin:0;"><strong>免責事項：</strong>求人数・年収相場・選考条件・拠点情報は変動します。応募や契約の際は必ず各サービス・企業の公式情報をご確認ください。最終的なキャリア選択はご自身の判断と責任で行ってください。 掲載情報は定期的な見直しと最新データの反映を行っています。</p></section><div class="ad-box agent-ranking-box" style="background:#ffffff;border:2px solid #cbd5e1;border-radius:10px;padding:20px;margin:24px 0;box-shadow:0 4px 6px -1px rgba(0,0,0,0.05);"><p style="margin:0 0 8px;font-size:0.75rem;color:#64748b;text-align:right;">※本ページはプロモーションが含まれています（PR）</p><h3 style="margin:0 0 14px;font-size:1.15rem;color:#1e3a8a;border-bottom:2px solid #e2e8f0;padding-bottom:10px;">🏆 福岡県（天神・博多・北九州）おすすめ転職エージェント比較ランキング（PR）</h3><div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:18px;margin-bottom:16px;box-shadow:0 1px 3px rgba(0,0,0,0.05);"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;"><span style="background:linear-gradient(135deg,#fbbf24 0%,#f59e0b 100%);color:#fff;font-weight:bold;font-size:0.7rem;padding:2px 8px;border-radius:999px;box-shadow:0 2px 4px rgba(251,191,36,0.4);">1位</span><h4 style="margin:0;font-size:1.12rem;border:none;padding:0;"><a href="https://doda.jp" target="_blank" rel="nofollow sponsored noopener" style="color:#1e3a8a;text-decoration:none;">doda（デューダ）福岡</a></h4></div><p style="margin:0 0 10px;font-size:0.9rem;color:#0f172a;font-weight:bold;">福岡県内の求人数がトップクラス！地元優良企業からITまで網羅</p><div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:10px 12px;font-size:0.85rem;line-height:1.6;margin-bottom:12px;"><div style="color:#475569;"><strong style="color:#1e293b;">📍 対応：</strong> 福岡オフィス（天神駅 徒歩3分）／オンライン面談OK</div><div style="color:#475569;"><strong style="color:#1e293b;">💼 求人数：</strong> 福岡県内 約4,500件以上</div><div style="color:#475569;"><strong style="color:#1e293b;">✨ 強み：</strong> 20代〜30代・全職種対応・土曜面談OK</div></div><p style="margin:0;text-align:center;"><a href="https://doda.jp" target="_blank" rel="nofollow sponsored noopener" class="cta-btn">【完全無料】dodaで福岡の非公開求人を見る →</a></p></div><div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:18px;margin-bottom:16px;box-shadow:0 1px 3px rgba(0,0,0,0.05);"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;"><span style="background:linear-gradient(135deg,#94a3b8 0%,#64748b 100%);color:#fff;font-weight:bold;font-size:0.7rem;padding:2px 8px;border-radius:999px;box-shadow:0 2px 4px rgba(148,163,184,0.4);">2位</span><h4 style="margin:0;font-size:1.12rem;border:none;padding:0;"><a href="https://r-agent.com" target="_blank" rel="nofollow sponsored noopener" style="color:#1e3a8a;text-decoration:none;">リクルートエージェント 福岡支社</a></h4></div><p style="margin:0 0 10px;font-size:0.9rem;color:#0f172a;font-weight:bold;">転職支援実績No.1！博多駅直結で手厚い書類・面接対策</p><div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:10px 12px;font-size:0.85rem;line-height:1.6;margin-bottom:12px;"><div style="color:#475569;"><strong style="color:#1e293b;">📍 対応：</strong> 福岡支社（博多駅 徒歩2分）／Web・電話面談OK</div><div style="color:#475569;"><strong style="color:#1e293b;">💼 求人数：</strong> 福岡県内 約5,000件以上</div><div style="color:#475569;"><strong style="color:#1e293b;">✨ 強み：</strong> 年収アップ交渉・ハイクラス〜未経験まで対応</div></div><p style="margin:0;text-align:center;"><a href="https://r-agent.com" target="_blank" rel="nofollow sponsored noopener" class="cta-btn">【完全無料】リクルートエージェントに相談する →</a></p></div><div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:18px;margin-bottom:16px;box-shadow:0 1px 3px rgba(0,0,0,0.05);"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;"><span style="background:linear-gradient(135deg,#d97706 0%,#b45309 100%);color:#fff;font-weight:bold;font-size:0.7rem;padding:2px 8px;border-radius:999px;box-shadow:0 2px 4px rgba(217,119,6,0.4);flex-shrink:0;white-space:nowrap;">3位</span><h4 style="margin:0;font-size:1.12rem;border:none;padding:0;"><a href="https://px.a8.net/svt/ejp?a8mat=4BIWSE+8D9DNE+47GS+5ZU29" target="_blank" rel="nofollow sponsored noopener" style="color:#1e3a8a;text-decoration:none;">dodaチャレンジ（パーソルダイバース）</a></h4></div><p style="margin:0 0 10px;font-size:0.9rem;color:#0f172a;font-weight:bold;">パーソルグループ運営の特化型転職支援！豊富な非公開求人と手厚いサポート</p><div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:10px 12px;font-size:0.85rem;line-height:1.6;margin-bottom:12px;"><div style="color:#475569;"><strong style="color:#1e293b;">📍 対応：</strong> 全国対応／オンライン・電話面談OK</div><div style="color:#475569;"><strong style="color:#1e293b;">💼 求人数：</strong> 非公開求人多数</div><div style="color:#475569;"><strong style="color:#1e293b;">✨ 強み：</strong> 専任キャリアアドバイザーによる手厚い書類添削・面接対策・豊富な非公開求人</div></div><p style="margin:0;text-align:center;"><a href="https://px.a8.net/svt/ejp?a8mat=4BIWSE+8D9DNE+47GS+5ZU29" target="_blank" rel="nofollow sponsored noopener" class="cta-btn">【完全無料】dodaチャレンジで非公開求人を見る →</a></p></div></div><div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:16px;margin:20px 0;box-shadow:0 1px 3px rgba(0,0,0,0.05);"><h3 style="margin:0 0 10px;font-size:1rem;color:#1e3a8a;border:none;padding:0;">🔗 関連記事</h3><ul style="margin:0;padding-left:18px;"><li style="margin-bottom:8px;"><a href="../articles/2026-12-23-1.html" style="color:#2563eb;text-decoration:none;">【福岡転職】天神・博多エリアの年収相場とキャリアアップ戦略！Uターン・地元密着型で年収を上げる方法</a></li><li style="margin-bottom:8px;"><a href="../articles/2026-12-23-2.html" style="color:#2563eb;text-decoration:none;">福岡・北九州の異業種転職ガイド：未経験から年収を上げる狙い目業界とキャリア戦略</a></li><li style="margin-bottom:8px;"><a href="../articles/2026-12-23-4.html" style="color:#2563eb;text-decoration:none;">福岡・九州圏のUターン・移住転職で年収を下げない交渉術！東京のスキルをローカルで最大限に活かす方法</a></li></ul></div><div class="back-link"><a href="../index.html">← 記事一覧へ戻る</a></div>
+<details class="faq-item"><summary><span>Q. 30代・40代未経験からでも福岡（天神・博多・北九州）で年収アップを目指せますか？</span></summary><div class="faq-answer">A. 職種を変える完全未経験であっても、これまでの社会人経験（顧客折衝能力、プロジェクト管理、若手の育成経験など）をアピールすることで年収アップや同等水準での転職は十分可能です。特に、店舗販売からカスタマーサクセスへの転身や、一般事務から労務・人事へのシフトなどは、福岡市内の成長企業や北九州の地場メーカーにおいて評価されやすく、成功事例が多く存在します。</div></details></section><section class="author-policy-box" style="margin:26px 0;padding:18px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;font-size:0.85rem;color:#334155;line-height:1.7;"><h3 style="margin:0 0 10px;font-size:1rem;color:#1e3a8a;border-bottom:1px solid #cbd5e1;padding-bottom:6px;">📝 運営者情報・評価基準・編集方針</h3><p style="margin:0 0 6px;"><strong>運営・監修：</strong>福岡キャリア編集部</p><p style="margin:0 0 6px;"><strong>専門領域：</strong>福岡・九州エリアの転職市場・地元企業調査・キャリア支援</p><p style="margin:0 0 8px;">福岡市（天神・博多エリア）を中心に、地元優良企業・ITベンチャーへの転職事情やエージェントの活用法を徹底調査。「後悔しない福岡転職」をテーマに実践的なノウハウを発信中。</p><p style="margin:0 0 6px;"><strong>評価基準・編集方針：</strong>福岡市（天神・博多）および北九州エリアの公開求人動向、採用トレンド、公的統計・各社公式情報をもとに一次情報を確認し、転職者の意思決定に役立つ比較・解説を作成しています。</p><p style="margin:0 0 6px;"><strong>広告・PR表記：</strong>当サイトの一部リンクにはアフィリエイトプログラム（PR）が含まれます。掲載順位や紹介内容は提携の有無のみで決定せず、対応エリア・求人数・サポート体制を比較しています。</p><p style="margin:0;"><strong>免責事項：</strong>求人数・年収相場・選考条件・拠点情報は変動します。応募や契約の際は必ず各サービス・企業の公式情報をご確認ください。最終的なキャリア選択はご自身の判断と責任で行ってください。 掲載情報は定期的な見直しと最新データの反映を行っています。</p></section><div class="ad-box agent-ranking-box" style="background:#ffffff;border:2px solid #cbd5e1;border-radius:10px;padding:20px;margin:24px 0;box-shadow:0 4px 6px -1px rgba(0,0,0,0.05);"><p style="margin:0 0 8px;font-size:0.75rem;color:#64748b;text-align:right;">※本ページはプロモーションが含まれています（PR）</p><h3 style="margin:0 0 14px;font-size:1.15rem;color:#1e3a8a;border-bottom:2px solid #e2e8f0;padding-bottom:10px;">🏆 福岡県（天神・博多・北九州）おすすめ転職エージェント比較ランキング（総合3社・PR）</h3><div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:18px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,0.05);"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;"><span style="background:linear-gradient(135deg,#fbbf24 0%,#f59e0b 100%);color:#fff;font-weight:bold;font-size:0.7rem;padding:2px 8px;border-radius:999px;box-shadow:0 2px 4px rgba(251,191,36,0.4);">1位</span><h4 style="margin:0;font-size:1.12rem;border:none;padding:0;"><a href="https://doda.jp" target="_blank" rel="nofollow sponsored noopener" style="color:#1e3a8a;text-decoration:none;">doda（デューダ）福岡</a></h4></div><p style="margin:0 0 10px;font-size:0.9rem;color:#0f172a;font-weight:bold;">福岡県内の求人数がトップクラス！地元優良企業からITまで網羅</p><div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:10px 12px;font-size:0.85rem;line-height:1.6;margin-bottom:12px;"><div style="color:#475569;"><strong style="color:#1e293b;">📍 対応：</strong> 福岡オフィス（天神駅 徒歩3分）／オンライン面談OK</div><div style="color:#475569;"><strong style="color:#1e293b;">💼 求人数：</strong> 福岡県内 約4,500件以上</div><div style="color:#475569;"><strong style="color:#1e293b;">✨ 強み：</strong> 20代〜30代・全職種対応・土曜面談OK</div></div><p style="margin:0;text-align:center;"><a href="https://doda.jp" target="_blank" rel="nofollow sponsored noopener" class="cta-btn">【完全無料】dodaで福岡の非公開求人を見る →</a></p></div><div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:18px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,0.05);"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;"><span style="background:linear-gradient(135deg,#94a3b8 0%,#64748b 100%);color:#fff;font-weight:bold;font-size:0.7rem;padding:2px 8px;border-radius:999px;box-shadow:0 2px 4px rgba(148,163,184,0.4);">2位</span><h4 style="margin:0;font-size:1.12rem;border:none;padding:0;"><a href="https://r-agent.com" target="_blank" rel="nofollow sponsored noopener" style="color:#1e3a8a;text-decoration:none;">リクルートエージェント 福岡支社</a></h4></div><p style="margin:0 0 10px;font-size:0.9rem;color:#0f172a;font-weight:bold;">転職支援実績No.1！博多駅直結で手厚い書類・面接対策</p><div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:10px 12px;font-size:0.85rem;line-height:1.6;margin-bottom:12px;"><div style="color:#475569;"><strong style="color:#1e293b;">📍 対応：</strong> 福岡支社（博多駅 徒歩2分）／Web・電話面談OK</div><div style="color:#475569;"><strong style="color:#1e293b;">💼 求人数：</strong> 福岡県内 約5,000件以上</div><div style="color:#475569;"><strong style="color:#1e293b;">✨ 強み：</strong> 年収アップ交渉・ハイクラス〜未経験まで対応</div></div><p style="margin:0;text-align:center;"><a href="https://r-agent.com" target="_blank" rel="nofollow sponsored noopener" class="cta-btn">【完全無料】リクルートエージェントに相談する →</a></p></div></div><div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:16px;margin:20px 0;box-shadow:0 1px 3px rgba(0,0,0,0.05);"><h3 style="margin:0 0 10px;font-size:1rem;color:#1e3a8a;border:none;padding:0;">🔗 関連記事</h3><ul style="margin:0;padding-left:18px;"><li style="margin-bottom:8px;"><a href="../articles/2026-12-23-1.html" style="color:#2563eb;text-decoration:none;">【福岡転職】天神・博多エリアの年収相場とキャリアアップ戦略！Uターン・地元密着型で年収を上げる方法</a></li><li style="margin-bottom:8px;"><a href="../articles/2026-12-23-2.html" style="color:#2563eb;text-decoration:none;">福岡・北九州の異業種転職ガイド：未経験から年収を上げる狙い目業界とキャリア戦略</a></li><li style="margin-bottom:8px;"><a href="../articles/2026-12-23-4.html" style="color:#2563eb;text-decoration:none;">福岡・九州圏のUターン・移住転職で年収を下げない交渉術！東京のスキルをローカルで最大限に活かす方法</a></li></ul></div><div class="back-link"><a href="../index.html">← 記事一覧へ戻る</a></div>
   </main>
   <aside class="sidebar">
-    <div class="side-card"><h3>🏆 福岡県（天神・博多・北九州）ランキング</h3><div style="padding:10px 0;border-bottom:1px dashed #e2e8f0;"><div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;"><span style="background:linear-gradient(135deg,#fbbf24 0%,#f59e0b 100%);color:#fff;font-weight:bold;font-size:0.7rem;padding:2px 8px;border-radius:999px;box-shadow:0 2px 4px rgba(251,191,36,0.4);">1位</span><strong style="font-size:0.9rem;color:#0f172a;">doda（デューダ）福岡</strong></div><p style="margin:0 0 8px;font-size:0.78rem;color:#475569;line-height:1.45;">福岡県内の求人数がトップクラス！地元優良企業からITまで網羅</p><a href="https://doda.jp" target="_blank" rel="nofollow sponsored noopener" class="cta-btn-sm" style="width:100%;text-align:center;">公式サイトを見る →</a></div><div style="padding:10px 0;border-bottom:1px dashed #e2e8f0;"><div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;"><span style="background:linear-gradient(135deg,#94a3b8 0%,#64748b 100%);color:#fff;font-weight:bold;font-size:0.7rem;padding:2px 8px;border-radius:999px;box-shadow:0 2px 4px rgba(148,163,184,0.4);">2位</span><strong style="font-size:0.9rem;color:#0f172a;">リクルートエージェント 福岡支社</strong></div><p style="margin:0 0 8px;font-size:0.78rem;color:#475569;line-height:1.45;">転職支援実績No.1！博多駅直結で手厚い書類・面接対策</p><a href="https://r-agent.com" target="_blank" rel="nofollow sponsored noopener" class="cta-btn-sm" style="width:100%;text-align:center;">公式サイトを見る →</a></div><div style="padding:10px 0;border-bottom:1px dashed #e2e8f0;"><div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;"><span style="background:linear-gradient(135deg,#d97706 0%,#b45309 100%);color:#fff;font-weight:bold;font-size:0.7rem;padding:2px 8px;border-radius:999px;box-shadow:0 2px 4px rgba(217,119,6,0.4);flex-shrink:0;white-space:nowrap;">3位</span><strong style="font-size:0.9rem;color:#0f172a;">dodaチャレンジ（パーソルダイバース）</strong></div><p style="margin:0 0 8px;font-size:0.78rem;color:#475569;line-height:1.45;">パーソルグループ運営の特化型転職支援！豊富な非公開求人と手厚いサポート</p><a href="https://px.a8.net/svt/ejp?a8mat=4BIWSE+8D9DNE+47GS+5ZU29" target="_blank" rel="nofollow sponsored noopener" class="cta-btn-sm" style="width:100%;text-align:center;">公式サイトを見る →</a></div></div>
+    <div class="side-card"><h3>🏆 福岡県（天神・博多・北九州）ランキング</h3><div style="padding:10px 0;border-bottom:1px dashed #e2e8f0;"><div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;"><span style="background:linear-gradient(135deg,#fbbf24 0%,#f59e0b 100%);color:#fff;font-weight:bold;font-size:0.7rem;padding:2px 8px;border-radius:999px;box-shadow:0 2px 4px rgba(251,191,36,0.4);">1位</span><strong style="font-size:0.9rem;color:#0f172a;">doda（デューダ）福岡</strong></div><p style="margin:0 0 8px;font-size:0.78rem;color:#475569;line-height:1.45;">福岡県内の求人数がトップクラス！地元優良企業からITまで網羅</p><a href="https://doda.jp" target="_blank" rel="nofollow sponsored noopener" class="cta-btn-sm" style="width:100%;text-align:center;">公式サイトを見る →</a></div><div style="padding:10px 0;border-bottom:1px dashed #e2e8f0;"><div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;"><span style="background:linear-gradient(135deg,#94a3b8 0%,#64748b 100%);color:#fff;font-weight:bold;font-size:0.7rem;padding:2px 8px;border-radius:999px;box-shadow:0 2px 4px rgba(148,163,184,0.4);">2位</span><strong style="font-size:0.9rem;color:#0f172a;">リクルートエージェント 福岡支社</strong></div><p style="margin:0 0 8px;font-size:0.78rem;color:#475569;line-height:1.45;">転職支援実績No.1！博多駅直結で手厚い書類・面接対策</p><a href="https://r-agent.com" target="_blank" rel="nofollow sponsored noopener" class="cta-btn-sm" style="width:100%;text-align:center;">公式サイトを見る →</a></div></div>
     <div class="side-card">
       <h3>📚 2大用語辞典</h3>
       <ul style="margin:0;padding-left:18px;font-size:0.86rem;line-height:1.9;">
@@ -337,6 +476,117 @@ a { color: #2563eb; }
     <div style="font-size:0.75rem;color:#94a3b8;">※当サイトの一部リンクにはアフィリエイト広告（PR）が含まれます。</div>
   </div>
 </footer>
+<script>
+(function(){
+  var widgets = document.querySelectorAll('[data-diag-widget="1"]');
+  if (!widgets.length) return;
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function pickRecommendation(agents, ans) {
+    if (!agents || !agents.length) return null;
+    var a0 = agents[0];
+    var a1 = agents[1] || a0;
+    var a2 = agents[2] || a1;
+
+    var mainAg = a0;
+    var subAg = a1;
+    var reason = '総合力と求人数を兼ね備えており、希望条件に合う案件を幅広く比較しやすいためです。';
+
+    if (ans.q2 === 'income' || ans.q1 === 'senior') {
+      mainAg = a1;
+      subAg = a0;
+      reason = '非公開求人の質と年収交渉力に定評があり、キャリアアップや管理職・大手志向と相性が良いためです。';
+    } else if (ans.q2 === 'support' || ans.q1 === 'young') {
+      mainAg = a2;
+      subAg = a0;
+      reason = '書類添削や面接対策など伴走サポートが丁寧で、20代・第二新卒や未経験からの挑戦を後押ししやすいためです。';
+    } else if (ans.q2 === 'balance' || ans.q3 === 'kitakyushu' || ans.q3 === 'kyushu') {
+      mainAg = a0;
+      subAg = a2;
+      reason = '九州エリアの案件網羅性とオンライン面談の柔軟さがあり、定着や働き方改善を狙いやすいためです。';
+    }
+    if (subAg.name === mainAg.name) {
+      subAg = agents.find(function(x){ return x.name !== mainAg.name; }) || a1;
+    }
+    return { mainAg: mainAg, subAg: subAg, reason: reason };
+  }
+
+  widgets.forEach(function(w){
+    var dataEl = w.querySelector('script[data-role="agents"]');
+    var agents = [];
+    try { agents = JSON.parse(dataEl ? dataEl.textContent : '[]') || []; } catch (e) { agents = []; }
+    var state = { q1: '', q2: '', q3: '' };
+    var progressEl = w.querySelector('[data-role="progress"]');
+    var resultEl = w.querySelector('[data-role="result"]');
+    var btns = w.querySelectorAll('.diag-opt-btn');
+
+    function updateProgress() {
+      var cnt = (state.q1 ? 1 : 0) + (state.q2 ? 1 : 0) + (state.q3 ? 1 : 0);
+      if (progressEl) {
+        progressEl.textContent = cnt === 3 ? '診断完了（3 / 3 問）' : (cnt + ' / 3 問回答中');
+      }
+    }
+
+    function renderResult() {
+      if (!state.q1 || !state.q2 || !state.q3 || !resultEl) return;
+      var rec = pickRecommendation(agents, state);
+      if (!rec) return;
+      var m = rec.mainAg;
+      var s = rec.subAg;
+      var areaMap = { tenjin: '天神・博多', kitakyushu: '北九州', kyushu: '久留米・その他九州' };
+      var areaLabel = areaMap[state.q3] || '福岡県内';
+      resultEl.innerHTML =
+        '<div style="font-size:0.78rem;font-weight:800;color:#16a34a;margin-bottom:4px;">✅ あなたへの最適マッチング結果（' + escapeHtml(areaLabel) + '対応）</div>' +
+        '<div style="font-size:1.15rem;font-weight:800;color:#0f172a;margin-bottom:6px;">◎ 最優先おすすめ：' + escapeHtml(m.name) + '</div>' +
+        '<p style="margin:0 0 10px;font-size:0.86rem;color:#334155;">' + escapeHtml(rec.reason) + '</p>' +
+        '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:0.84rem;color:#1e293b;">' +
+          '<strong>＋ 併用おすすめ：</strong>' + escapeHtml(s.name) +
+          '<div style="font-size:0.78rem;color:#475569;margin-top:2px;">' + escapeHtml(s.catch) + '</div>' +
+        '</div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">' +
+          '<a href="' + escapeHtml(m.url) + '" target="_blank" rel="nofollow sponsored noopener" class="cta-btn" style="flex:1;min-width:220px;">' + escapeHtml(m.btn) + '</a>' +
+          '<button type="button" class="diag-reset-btn" data-role="reset">もう一度診断する</button>' +
+        '</div>';
+      resultEl.classList.remove('is-visible');
+      void resultEl.offsetWidth;
+      resultEl.classList.add('is-visible');
+
+      var resetBtn = resultEl.querySelector('[data-role="reset"]');
+      if (resetBtn) {
+        resetBtn.addEventListener('click', function(){
+          state = { q1: '', q2: '', q3: '' };
+          btns.forEach(function(b){ b.classList.remove('selected'); });
+          resultEl.classList.remove('is-visible');
+          resultEl.innerHTML = '';
+          updateProgress();
+        });
+      }
+    }
+
+    btns.forEach(function(btn){
+      btn.addEventListener('click', function(){
+        var q = btn.getAttribute('data-q');
+        var val = btn.getAttribute('data-val');
+        if (!q || !val) return;
+        state[q] = val;
+        w.querySelectorAll('.diag-opt-btn[data-q="' + q + '"]').forEach(function(b){
+          b.classList.remove('selected');
+        });
+        btn.classList.add('selected');
+        updateProgress();
+        renderResult();
+      });
+    });
+  });
+})();
+</script>
 
 </body>
 </html>
