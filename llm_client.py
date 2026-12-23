@@ -53,6 +53,15 @@ DEFAULT_OPENROUTER_MODELS: list[str] = [
     "openrouter/free",
 ]
 
+# 新規記事メタデータ用の基準カテゴリタグ（偏り防止のため1〜2個を選択）
+CANONICAL_ARTICLE_TAGS: list[str] = [
+    "IT・Web",
+    "20代・第二新卒",
+    "未経験",
+    "年収アップ",
+    "天神・博多",
+]
+
 
 def _get_config_value(name: str, default: Any) -> Any:
     """configモジュールから安全に属性を取得する。"""
@@ -399,18 +408,49 @@ def _extract_plain_text_len(html_text: str) -> int:
     return len(plain)
 
 
+def _normalize_article_tags(raw_tags: Any, title: str = "", body_html: str = "") -> list[str]:
+    """
+    記事タグを CANONICAL_ARTICLE_TAGS（1〜2個）へ正規化する。
+    特定タグへの偏りを防ぎつつ、関連性の高いタグを優先する。
+    """
+    allowed_set = set(CANONICAL_ARTICLE_TAGS)
+    normalized: list[str] = []
+
+    if isinstance(raw_tags, list):
+        for t in raw_tags:
+            tag_str = str(t or "").strip()
+            if tag_str in allowed_set and tag_str not in normalized:
+                normalized.append(tag_str)
+            if len(normalized) >= 2:
+                break
+
+    if not normalized:
+        haystack = f"{title} {re.sub(r'<[^>]+>', ' ', body_html or '')}".lower()
+        keyword_map: list[tuple[str, tuple[str, ...]]] = [
+            ("IT・Web", ("it", "web", "エンジニア", "開発", "システム", "dx", "ai")),
+            ("20代・第二新卒", ("20代", "第二新卒", "新卒", "若手")),
+            ("未経験", ("未経験", "異業種", "初心者", "リスキリング")),
+            ("年収アップ", ("年収", "給与", "待遇", "昇給", "交渉")),
+            ("天神・博多", ("天神", "博多", "駅周辺", "オフィス街")),
+        ]
+        for tag, kws in keyword_map:
+            if any(kw in haystack for kw in kws):
+                normalized.append(tag)
+            if len(normalized) >= 2:
+                break
+
+    if not normalized:
+        normalized.append(CANONICAL_ARTICLE_TAGS[0])
+
+    return normalized[:2]
+
+
 def _normalize_article_payload(data: dict[str, Any], fallback_title: str = "") -> dict[str, Any]:
     """記事JSONデータの必須キーと型を正規化する。"""
     title = str(data.get("title") or fallback_title or "").strip()
     meta_description = str(data.get("meta_description") or "").strip()
-
-    raw_tags = data.get("tags")
-    if isinstance(raw_tags, list):
-        tags = [str(t).strip() for t in raw_tags if str(t).strip()]
-    else:
-        tags = []
-
     body_html = _strip_code_fences(str(data.get("body_html") or ""))
+    tags = _normalize_article_tags(data.get("tags"), title=title, body_html=body_html)
 
     raw_faq = data.get("faq")
     faq: list[dict[str, str]] = []
@@ -451,12 +491,12 @@ def generate_article_data(
 ) -> dict[str, Any]:
     """重複を避けた福岡・九州特化の転職記事JSONを生成し、品質ゲートを満たすまで補正する。"""
     area_name = str(_get_config_value("AREA_NAME", "福岡・九州（天神・博多・北九州）"))
-    tags_list = list(_get_config_value("TAGS_LIST", ["転職", "年収相場", "面接対策", "エージェント"]))
     min_chars = int(_get_config_value("MIN_ARTICLE_CHARS", 3500))
 
     existing = [str(t).strip() for t in (existing_titles or []) if str(t).strip()]
     existing_text = "\n".join(f"- {t}" for t in existing[:50]) if existing else "なし"
     hint_text = f"希望テーマ: {theme_hint}\n" if theme_hint else ""
+    canonical_tags_json = json.dumps(CANONICAL_ARTICLE_TAGS, ensure_ascii=False)
 
     prompt = (
         f"{area_name}（天神・博多・北九州）の転職市場・年収相場・キャリア支援に精通した編集者として、"
@@ -469,9 +509,11 @@ def generate_article_data(
         "- body_html は <h2>, <h3>, <p>, <ul>, <li>, <blockquote>, <div>（インラインCSS可）で構成すること。\n"
         "- 3ステップ図解、編集部アドバイス吹き出し、メリット・デメリット比較表、会話吹き出し、横棒グラフ風比較を含めること。\n"
         "- 監修・執筆ブロックはテンプレート側で挿入するため本文に含めないこと。\n"
-        f"- 推奨タグ候補: {', '.join(tags_list[:12])}\n\n"
+        f"- カテゴリタグ（tags）の選択ルール: 必ず {canonical_tags_json} の中から、"
+        "記事のメインテーマに最も関連性の高いものを **1〜2個だけ** 選んでください。"
+        "「天神・博多」や「年収アップ」だけに偏らず、IT/Web・20代/第二新卒・未経験の該当度も厳密に判定してください。\n\n"
         "【出力JSONスキーマ】\n"
-        '{"title":"記事タイトル","meta_description":"120文字前後の要約","tags":["タグ1","タグ2"],'
+        '{"title":"記事タイトル","meta_description":"120文字前後の要約","tags":["タグ1"],'
         '"body_html":"<h2>...</h2>...","faq":[{"question":"質問","answer":"回答"}]}'
     )
 

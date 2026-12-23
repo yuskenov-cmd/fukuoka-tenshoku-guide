@@ -45,9 +45,10 @@ SEEKER_PERSONA_TITLE: str = "求職者（20代・転職活動中）"
 EDITOR_LABEL_SHORT: str = "編集部"
 EDITOR_PERSONA_TITLE: str = str(AUTHOR_PROFILE.get("name") or "福岡キャリア編集部")
 
-# 共通CSS（濃紺ヘッダー・緑CTA・レスポンシブ2カラム・3問診断ウィジェット）
+# 共通CSS（濃紺ヘッダー・緑CTA・レスポンシブ2カラム・3問診断ウィジェット・5段階評価表）
 COMMON_CSS: str = """
 * { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
 body {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
@@ -329,8 +330,8 @@ a { color: #2563eb; }
   margin-bottom: 12px;
 }
 .specialized-box {
-  background: #f8fafc;
-  border: 2px dashed #94a3b8;
+  background: #f0fdfa;
+  border: 2px solid #0f766e;
   border-radius: 10px;
   padding: 18px;
   margin-top: 20px;
@@ -339,10 +340,133 @@ a { color: #2563eb; }
   background: #0f766e;
   color: #ffffff;
   font-weight: 700;
-  font-size: 0.72rem;
-  padding: 2px 9px;
+  font-size: 0.74rem;
+  padding: 3px 10px;
   border-radius: 999px;
+  display: inline-block;
+  line-height: 1.35;
+}
+.target-audience-box {
+  background: #ffffff;
+  border-left: 4px solid #0f766e;
+  border-top: 1px solid #ccfbf1;
+  border-right: 1px solid #ccfbf1;
+  border-bottom: 1px solid #ccfbf1;
+  border-radius: 6px;
+  padding: 9px 12px;
+  margin: 0 0 12px;
+  font-size: 0.82rem;
+  color: #134e4a;
+  line-height: 1.55;
+}
+.rank-reason-box {
+  background: #eff6ff;
+  border-left: 4px solid #1e3a8a;
+  border-radius: 6px;
+  padding: 9px 12px;
+  margin: 0 0 12px;
+  font-size: 0.82rem;
+  color: #1e293b;
+  line-height: 1.55;
+}
+.rating-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0 0 12px;
+  font-size: 0.78rem;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.rating-table th,
+.rating-table td {
+  padding: 5px 8px;
+  border-bottom: 1px solid #e2e8f0;
+  text-align: left;
+  vertical-align: middle;
+}
+.rating-table tr:last-child th,
+.rating-table tr:last-child td { border-bottom: none; }
+.rating-table th {
+  color: #334155;
+  font-weight: 700;
+  background: #f1f5f9;
+  width: 44%;
+}
+.rating-stars {
+  color: #d97706;
+  font-weight: 700;
+  letter-spacing: 0.04em;
   white-space: nowrap;
+}
+.rating-score {
+  color: #0f172a;
+  font-weight: 700;
+  margin-left: 4px;
+  font-size: 0.74rem;
+}
+.sidebar-rating-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 8px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 7px 8px;
+  margin: 6px 0 8px;
+  font-size: 0.72rem;
+}
+.sidebar-rating-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.sidebar-rating-item span:first-child { color: #475569; white-space: nowrap; }
+.sidebar-rating-item span:last-child { color: #d97706; font-weight: 700; white-space: nowrap; }
+.diag-ranking-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 8px 12px;
+  background: #eff6ff;
+  color: #1e3a8a !important;
+  border: 1.5px solid #93c5fd;
+  border-radius: 6px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.diag-ranking-link:hover {
+  background: #dbeafe;
+  border-color: #1e3a8a;
+}
+.methodology-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 14px 0 20px;
+  font-size: 0.86rem;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.methodology-table th {
+  background: #1e3a8a;
+  color: #ffffff;
+  padding: 9px 12px;
+  text-align: left;
+  font-weight: 700;
+}
+.methodology-table td {
+  padding: 9px 12px;
+  border-top: 1px solid #e2e8f0;
+  vertical-align: top;
 }
 .diag-widget {
   background: linear-gradient(180deg, #f8fafc 0%, #eff6ff 100%);
@@ -437,6 +561,14 @@ a { color: #2563eb; }
 .diag-reset-btn:hover { background: #e2e8f0; }
 """
 
+RATING_LABELS: list[tuple[str, str]] = [
+    ("求人数", "求人数"),
+    ("福岡拠点・通いやすさ", "福岡拠点・通いやすさ"),
+    ("サポートの手厚さ", "サポートの手厚さ"),
+    ("未経験・20代対応", "未経験・20代対応"),
+    ("総合バランス", "総合バランス"),
+]
+
 
 def esc_attr(value: Any) -> str:
     """HTML属性・テキスト用に安全にエスケープする。"""
@@ -462,6 +594,76 @@ def _split_agents_general_and_specialized(
         else:
             general.append(ag)
     return general[:3], specialized
+
+
+def _build_rating_table_html(ag: dict[str, Any]) -> str:
+    """ratings / rating_stars から5段階評価スコア表HTMLを生成する。"""
+    ratings = ag.get("ratings") if isinstance(ag.get("ratings"), dict) else {}
+    stars_map = ag.get("rating_stars") if isinstance(ag.get("rating_stars"), dict) else {}
+    if not ratings and not stars_map:
+        return ""
+
+    rows: list[str] = []
+    for key, label in RATING_LABELS:
+        val = ratings.get(key)
+        star_str = str(stars_map.get(key) or "").strip()
+        if not star_str and val is not None:
+            try:
+                filled = max(0, min(5, int(round(float(val)))))
+                star_str = "★" * filled + "☆" * (5 - filled)
+            except (TypeError, ValueError):
+                star_str = "★★★☆☆"
+        if not star_str and val is None:
+            continue
+        score_html = (
+            f'<span class="rating-score">({esc_attr(val)}/5.0)</span>'
+            if val is not None and str(val).strip() != ""
+            else ""
+        )
+        rows.append(
+            f"<tr><th>{esc_attr(label)}</th>"
+            f'<td><span class="rating-stars">{esc_attr(star_str)}</span>{score_html}</td></tr>'
+        )
+    if not rows:
+        return ""
+    return f'<table class="rating-table" aria-label="5段階評価スコア表"><tbody>{"".join(rows)}</tbody></table>'
+
+
+def _build_sidebar_rating_html(ag: dict[str, Any]) -> str:
+    """サイドバー用のコンパクト5段階評価グリッドを生成する。"""
+    ratings = ag.get("ratings") if isinstance(ag.get("ratings"), dict) else {}
+    stars_map = ag.get("rating_stars") if isinstance(ag.get("rating_stars"), dict) else {}
+    if not ratings and not stars_map:
+        return ""
+
+    short_label_map: dict[str, str] = {
+        "福岡拠点・通いやすさ": "通いやすさ",
+        "サポートの手厚さ": "サポート",
+        "未経験・20代対応": "20代・未経験",
+        "総合バランス": "総合評価",
+        "求人数": "求人数",
+    }
+
+    cells: list[str] = []
+    for key, label in RATING_LABELS:
+        star_str = str(stars_map.get(key) or "").strip()
+        val = ratings.get(key)
+        if not star_str and val is not None:
+            try:
+                filled = max(0, min(5, int(round(float(val)))))
+                star_str = "★" * filled + "☆" * (5 - filled)
+            except (TypeError, ValueError):
+                star_str = "★★★☆☆"
+        if not star_str:
+            continue
+        short_label = short_label_map.get(label, label)
+        cells.append(
+            f'<div class="sidebar-rating-item"><span>{esc_attr(short_label)}</span>'
+            f'<span>{esc_attr(star_str)}</span></div>'
+        )
+    if not cells:
+        return ""
+    return f'<div class="sidebar-rating-grid">{"".join(cells)}</div>'
 
 
 # =====================================================================
@@ -598,7 +800,7 @@ def build_diagnosis_widget_html(widget_id: str = "diagWidget") -> str:
     """
     Q1/Q2/Q3の3問タップ診断ウィジェットを生成する。
     設定JSON内の総合案件（AGENTS上位3社）から最適1社（＋併用1社）、推薦理由、
-    緑色CTAボタン、リセットボタンをアニメーション付きで表示する。
+    緑色CTAボタン、ランキング誘導リンク、リセットボタンをアニメーション付きで表示する。
     """
     general_agents, _ = _split_agents_general_and_specialized(AGENTS)
     payload = [
@@ -650,7 +852,7 @@ def build_diagnosis_widget_html(widget_id: str = "diagWidget") -> str:
 
 
 def get_diagnosis_script_html() -> str:
-    """全ページ共通で動作するVanilla JS診断ロジック（外部通信なし）。"""
+    """全ページ共通で動作するVanilla JS診断ロジック（外部通信なし・スマホ向けランキング誘導対応）。"""
     return """<script>
 (function(){
   var widgets = document.querySelectorAll('[data-diag-widget="1"]');
@@ -662,6 +864,14 @@ def get_diagnosis_script_html() -> str:
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
+  }
+
+  function resolveRankingAnchor() {
+    var mainRanking = document.getElementById('agentRankingSection');
+    if (mainRanking) return '#agentRankingSection';
+    var sideRanking = document.getElementById('sidebarRankingSection');
+    if (sideRanking) return '#sidebarRankingSection';
+    return '#sidebarRankingSection';
   }
 
   function pickRecommendation(agents, ans) {
@@ -717,6 +927,7 @@ def get_diagnosis_script_html() -> str:
       var s = rec.subAg;
       var areaMap = { tenjin: '天神・博多', kitakyushu: '北九州', kyushu: '久留米・その他九州' };
       var areaLabel = areaMap[state.q3] || '福岡県内';
+      var rankingHref = resolveRankingAnchor();
       resultEl.innerHTML =
         '<div style="font-size:0.78rem;font-weight:800;color:#16a34a;margin-bottom:4px;">✅ あなたへの最適マッチング結果（' + escapeHtml(areaLabel) + '対応）</div>' +
         '<div style="font-size:1.15rem;font-weight:800;color:#0f172a;margin-bottom:6px;">◎ 最優先おすすめ：' + escapeHtml(m.name) + '</div>' +
@@ -728,10 +939,23 @@ def get_diagnosis_script_html() -> str:
         '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">' +
           '<a href="' + escapeHtml(m.url) + '" target="_blank" rel="nofollow sponsored noopener" class="cta-btn" style="flex:1;min-width:220px;">' + escapeHtml(m.btn) + '</a>' +
           '<button type="button" class="diag-reset-btn" data-role="reset">もう一度診断する</button>' +
-        '</div>';
+        '</div>' +
+        '<a href="' + escapeHtml(rankingHref) + '" class="diag-ranking-link" data-role="ranking-link">▼ 総合ランキング・詳しい比較理由を見る</a>';
       resultEl.classList.remove('is-visible');
       void resultEl.offsetWidth;
       resultEl.classList.add('is-visible');
+
+      var rankLink = resultEl.querySelector('[data-role="ranking-link"]');
+      if (rankLink) {
+        rankLink.addEventListener('click', function(ev){
+          var targetId = (rankLink.getAttribute('href') || '').replace(/^#/, '');
+          var targetEl = targetId ? document.getElementById(targetId) : null;
+          if (targetEl) {
+            ev.preventDefault();
+            targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        });
+      }
 
       var resetBtn = resultEl.querySelector('[data-role="reset"]');
       if (resetBtn) {
@@ -856,7 +1080,7 @@ def inject_before_first_h2(body_html: str, snippet: str) -> str:
     return snippet + "\n" + body_html
 
 
-def _render_agent_card(ag: dict[str, Any], badge_html: str) -> str:
+def _render_agent_card(ag: dict[str, Any], badge_html: str, is_specialized: bool = False) -> str:
     name = esc_attr(ag.get("name", ""))
     catch = esc_attr(ag.get("catch", ""))
     area_spec = esc_attr(ag.get("area_spec", ""))
@@ -864,6 +1088,22 @@ def _render_agent_card(ag: dict[str, Any], badge_html: str) -> str:
     strong = esc_attr(ag.get("strong", ""))
     url = esc_attr(ag.get("url", "#"))
     btn = esc_attr(ag.get("btn", "公式サイトで詳細を見る →"))
+
+    rank_reason_raw = str(ag.get("rank_reason") or "").strip()
+    rank_reason_html = (
+        f'<div class="rank-reason-box"><strong>📌 この順位の理由（選定根拠）：</strong>{esc_attr(rank_reason_raw)}</div>'
+        if rank_reason_raw and not is_specialized
+        else ""
+    )
+    rating_table_html = _build_rating_table_html(ag) if not is_specialized else ""
+
+    target_audience_raw = str(ag.get("target_audience") or "").strip()
+    target_audience_html = (
+        f'<div class="target-audience-box"><strong>🎯 対象者・支援内容：</strong>{esc_attr(target_audience_raw)}</div>'
+        if target_audience_raw
+        else ""
+    )
+
     return (
         f'<div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;'
         f'padding:18px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,0.05);">'
@@ -872,6 +1112,9 @@ def _render_agent_card(ag: dict[str, Any], badge_html: str) -> str:
         f'<a href="{url}" target="_blank" rel="nofollow sponsored noopener" '
         f'style="color:#1e3a8a;text-decoration:none;">{name}</a></h4></div>'
         f'<p style="margin:0 0 10px;font-size:0.9rem;color:#0f172a;font-weight:bold;">{catch}</p>'
+        f'{target_audience_html}'
+        f'{rank_reason_html}'
+        f'{rating_table_html}'
         f'<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;'
         f'padding:10px 12px;font-size:0.85rem;line-height:1.6;margin-bottom:12px;">'
         f'<div style="color:#475569;"><strong style="color:#1e293b;">📍 対応：</strong> {area_spec}</div>'
@@ -887,7 +1130,7 @@ def _render_agent_card(ag: dict[str, Any], badge_html: str) -> str:
 def get_agent_ranking_html(is_article_page: bool = False) -> str:
     """
     記事末尾・詳細ページ用のエージェント比較ランキングボックスを生成する。
-    総合上位3社と「特化型サポート枠」を明確に分離して表示する。
+    総合上位3社（5段階評価スコア表・選定根拠付き）と「特化型サポート枠」を明確に分離して表示する。
     """
     general_agents, specialized_agents = _split_agents_general_and_specialized(AGENTS)
     if not general_agents and not specialized_agents:
@@ -896,39 +1139,40 @@ def get_agent_ranking_html(is_article_page: bool = False) -> str:
     cards: list[str] = []
     for idx, ag in enumerate(general_agents, start=1):
         rank = int(ag.get("rank", idx) or idx)
-        cards.append(_render_agent_card(ag, get_rank_badge(rank)))
+        cards.append(_render_agent_card(ag, get_rank_badge(rank), is_specialized=False))
 
     specialized_html = ""
     if specialized_agents:
         sp_cards = []
         for ag in specialized_agents:
-            label = esc_attr(ag.get("badge_label") or "特化型サポート枠")
+            label = esc_attr(ag.get("badge_label") or "特化型サポート枠（障害者雇用・配慮ある職場）")
             sp_badge = f'<span class="specialized-badge">{label}</span>'
-            sp_cards.append(_render_agent_card(ag, sp_badge))
+            sp_cards.append(_render_agent_card(ag, sp_badge, is_specialized=True))
         specialized_html = (
             '<div class="specialized-box">'
             '<h4 style="margin:0 0 6px;font-size:1.02rem;color:#0f766e;border:none;padding:0;">'
             '🧩 特化型サポート枠（目的・状況に応じた提携サービス）</h4>'
-            '<p style="margin:0 0 12px;font-size:0.82rem;color:#475569;">'
-            '総合3社とあわせて、特定の支援体制や非公開求人枠を重視する場合に検討できるサービスです。</p>'
+            '<p style="margin:0 0 12px;font-size:0.82rem;color:#334155;">'
+            '総合3社とあわせて、特定の支援体制や配慮ある職場環境を重視する場合に検討できる専門サービスです。</p>'
             + "".join(sp_cards)
             + "</div>"
         )
 
     title_text = f"🏆 {AREA_NAME}おすすめ転職エージェント比較ランキング（総合3社・PR）"
     return (
-        f'<div class="ad-box agent-ranking-box" style="background:#ffffff;border:2px solid #cbd5e1;'
+        f'<section id="agentRankingSection" class="ad-box agent-ranking-box" '
+        f'style="background:#ffffff;border:2px solid #cbd5e1;'
         f'border-radius:10px;padding:20px;margin:24px 0;box-shadow:0 4px 6px -1px rgba(0,0,0,0.05);">'
         f'<p style="margin:0 0 8px;font-size:0.75rem;color:#64748b;text-align:right;">'
         f'※本ページはプロモーションが含まれています（PR）</p>'
         f'<h3 style="margin:0 0 14px;font-size:1.15rem;color:#1e3a8a;'
         f'border-bottom:2px solid #e2e8f0;padding-bottom:10px;">{esc_attr(title_text)}</h3>'
-        f'{"".join(cards)}{specialized_html}</div>'
+        f'{"".join(cards)}{specialized_html}</section>'
     )
 
 
 def build_sidebar_ranking_html() -> str:
-    """サイドバー用のコンパクトランキング（総合上位3社）を生成する。"""
+    """サイドバー用のコンパクトランキング（総合上位3社・5段階評価＆選定根拠付き）を生成する。"""
     general_agents, _ = _split_agents_general_and_specialized(AGENTS)
     if not general_agents:
         return ""
@@ -939,17 +1183,28 @@ def build_sidebar_ranking_html() -> str:
         name = esc_attr(ag.get("name", ""))
         url = esc_attr(ag.get("url", "#"))
         catch = esc_attr(ag.get("catch", ""))
+        reason = str(ag.get("rank_reason") or "").strip()
+        reason_html = (
+            f'<div style="background:#eff6ff;border-left:3px solid #1e3a8a;padding:5px 8px;'
+            f'border-radius:4px;font-size:0.72rem;color:#1e293b;margin-bottom:8px;line-height:1.45;">'
+            f'<strong>理由：</strong>{esc_attr(reason)}</div>'
+            if reason
+            else ""
+        )
+        rating_grid = _build_sidebar_rating_html(ag)
         items.append(
             f'<div style="padding:10px 0;border-bottom:1px dashed #e2e8f0;">'
             f'<div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">'
             f'{badge}<strong style="font-size:0.9rem;color:#0f172a;">{name}</strong></div>'
-            f'<p style="margin:0 0 8px;font-size:0.78rem;color:#475569;line-height:1.45;">{catch}</p>'
+            f'<p style="margin:0 0 6px;font-size:0.78rem;color:#475569;line-height:1.45;">{catch}</p>'
+            f'{rating_grid}'
+            f'{reason_html}'
             f'<a href="{url}" target="_blank" rel="nofollow sponsored noopener" '
             f'class="cta-btn-sm" style="width:100%;text-align:center;">公式サイトを見る →</a>'
             f'</div>'
         )
     return (
-        '<div class="side-card">'
+        '<div id="sidebarRankingSection" class="side-card">'
         f'<h3>🏆 {esc_attr(AREA_NAME)}ランキング</h3>'
         f'{"".join(items)}'
         '</div>'
@@ -1324,7 +1579,7 @@ def build_article_page(
 
 
 def build_index_page(articles: list[dict[str, Any]]) -> str:
-    """TOPページHTMLを生成する（検索欄下3問診断・重複排除・検索0件メッセージ#noresは初期空でJS動的生成）。"""
+    """TOPページHTMLを生成する（3問タップ診断＋新着記事一覧・タグ絞り込みのスリム構成・#noresは初期空）。"""
     unique_articles = deduplicate_articles(articles)
     cards: list[str] = []
     for art in unique_articles:
@@ -1351,12 +1606,12 @@ def build_index_page(articles: list[dict[str, Any]]) -> str:
     main_html = (
         f'<h1 style="margin-bottom:8px;">{esc_attr(SITE_NAME)}</h1>'
         f'<p style="margin:0 0 18px;color:#475569;font-size:0.92rem;">{esc_attr(SITE_DESC)}</p>'
-        '<input id="searchInput" class="search-box" type="search" placeholder="キーワードで記事を検索（例：IT、天神、年収、面接）">'
         f"{diag_widget}"
+        '<h2 style="margin-top:24px;">📰 新着転職ガイド・記事一覧</h2>'
+        '<input id="searchInput" class="search-box" type="search" placeholder="キーワードで記事を検索（例：IT、天神、年収、面接）">'
         f'<div class="tag-list">{tags_html}</div>'
         f'<div id="articleGrid" class="article-grid">{"".join(cards)}</div>'
         '<div id="nores"></div>'
-        f"{get_agent_ranking_html(is_article_page=False)}"
     )
 
     js = """<script>
@@ -1451,11 +1706,31 @@ def build_dictionary_page(dict_conf: dict[str, Any], terms: list[dict[str, Any]]
 
 
 def build_privacy_page() -> str:
-    """運営者情報・評価基準・プライバシーポリシーページ（privacy.html）を生成する。"""
+    """運営者情報・評価基準・調査プロセス・プライバシーポリシーページ（privacy.html）を生成する。"""
     author_box = build_author_policy_box()
     main_html = (
         "<h1>運営者情報・評価基準・プライバシーポリシー</h1>"
         f"{author_box}"
+        "<h2>調査プロセスと編集方針（E-E-A-T）</h2>"
+        "<p>当メディアでは、求職者が福岡・九州エリアの転職市場を客観的に把握できるよう、"
+        "公的統計データと各サービスの公開情報・独自ヒアリングを組み合わせた評価基準を策定しています。</p>"
+        '<table class="methodology-table" aria-label="調査・評価基準プロセス">'
+        "<thead><tr><th>調査・評価区分</th><th>参照ソース・手法</th><th>反映内容</th></tr></thead>"
+        "<tbody>"
+        "<tr><td><strong>公的雇用統計</strong></td>"
+        "<td>厚生労働省「一般職業紹介状況」、福岡労働局・ハローワークの公開統計データ</td>"
+        "<td>地域別の有効求人倍率、産業別ニーズ、年収水準の背景分析・記事解説に反映</td></tr>"
+        "<tr><td><strong>サービス公開情報</strong></td>"
+        "<td>各転職エージェントの公式サイト、拠点情報、公開求人数・支援メニュー</td>"
+        "<td>対応エリア、得意領域、特化型サポート枠（対象者要件・配慮体制）の事実確認</td></tr>"
+        "<tr><td><strong>独自ヒアリング・比較基準</strong></td>"
+        "<td>利用者の口コミ傾向・面談フロー・紹介実績に関する独自ヒアリングおよび定期監査</td>"
+        "<td>5段階評価スコア表（求人数・福岡拠点・通いやすさ・サポートの手厚さ・未経験・20代対応・総合バランス）と選定根拠の算出</td></tr>"
+        "</tbody></table>"
+        "<ul>"
+        "<li><strong>中立性・順位の透明性：</strong>広告掲載の有無にかかわらず、地域適合性・支援体制・実績の総合評価に基づき順位と選定理由を明記します。</li>"
+        "<li><strong>定期更新・誤記訂正：</strong>求人動向やサービス仕様の変更を確認した際は、記事・ランキング表記を順次見直します。</li>"
+        "</ul>"
         "<h2>プライバシーポリシー</h2>"
         "<p>当サイトでは、サイト利用状況の把握および品質向上のためにアクセス解析ツールを利用する場合があります。"
         "収集されるデータは匿名であり、個人を特定するものではありません。</p>"
@@ -1467,7 +1742,7 @@ def build_privacy_page() -> str:
     )
     return _render_shell(
         page_title=f"運営者情報・プライバシーポリシー｜{SITE_NAME}",
-        meta_desc=f"{SITE_NAME}の運営者情報、評価基準、編集方針、プライバシーポリシー、免責事項。",
+        meta_desc=f"{SITE_NAME}の運営者情報、調査プロセス、評価基準、編集方針、プライバシーポリシー、免責事項。",
         main_html=main_html,
         prefix="",
         rel_path="privacy.html",
