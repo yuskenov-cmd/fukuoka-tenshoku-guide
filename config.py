@@ -99,6 +99,15 @@ DEFAULT_AGENTS: list[dict[str, Any]] = [
 GEMINI_API_KEY: str = os.environ.get("GEMINI_API_KEY", "").strip()
 DEFAULT_GEMINI_MODEL: str = "gemini-2.5-flash"
 
+OPENROUTER_API_KEY: str = os.environ.get("OPENROUTER_API_KEY", "").strip()
+OPENROUTER_API_URL: str = "https://openrouter.ai/api/v1/chat/completions"
+OPENROUTER_MODELS: list[str] = [
+    "google/gemini-2.0-flash-exp:free",
+    "meta-llama/llama-3.3-70b-instruct:free",
+    "qwen/qwen-2.5-72b-instruct:free",
+    "openrouter/free",
+]
+
 MIN_ARTICLE_CHARS: int = 3500
 MAX_RETRIES: int = 3
 RETRY_BACKOFF_SECONDS: float = 2.0

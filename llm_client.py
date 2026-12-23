@@ -2,6 +2,8 @@ import json
 import os
 import re
 import time
+import urllib.error
+import urllib.request
 from typing import Any
 
 from google import genai
@@ -44,10 +46,40 @@ DEFAULT_MODEL_CANDIDATES: list[str] = [
     "gemini-3.6-flash",
 ]
 
+DEFAULT_OPENROUTER_MODELS: list[str] = [
+    "google/gemini-2.0-flash-exp:free",
+    "meta-llama/llama-3.3-70b-instruct:free",
+    "qwen/qwen-2.5-72b-instruct:free",
+    "openrouter/free",
+]
+
 
 def _get_config_value(name: str, default: Any) -> Any:
     """configモジュールから安全に属性を取得する。"""
     return getattr(config, name, default)
+
+
+def _get_openrouter_api_key() -> str:
+    """OPENROUTER_API_KEYをconfigまたは環境変数から取得する。"""
+    return (
+        str(_get_config_value("OPENROUTER_API_KEY", "") or "").strip()
+        or os.environ.get("OPENROUTER_API_KEY", "").strip()
+    )
+
+
+def _get_openrouter_models() -> list[str]:
+    """OpenRouterのフォールバックモデル一覧を取得する。"""
+    raw = _get_config_value("OPENROUTER_MODELS", DEFAULT_OPENROUTER_MODELS)
+    models: list[str] = []
+    if isinstance(raw, list):
+        for m in raw:
+            name = str(m or "").strip()
+            if name and name not in models:
+                models.append(name)
+    for m in DEFAULT_OPENROUTER_MODELS:
+        if m not in models:
+            models.append(m)
+    return models
 
 
 def _create_genai_client() -> genai.Client:
@@ -89,7 +121,7 @@ def _parse_json_response(raw_text: str) -> dict[str, Any]:
         if isinstance(parsed, dict):
             return parsed
 
-    raise ValueError("GeminiレスポンスをJSONオブジェクトとしてパースできませんでした。")
+    raise ValueError("LLMレスポンスをJSONオブジェクトとしてパースできませんでした。")
 
 
 def _is_retryable_error(err: Exception) -> bool:
@@ -114,6 +146,154 @@ def _is_retryable_error(err: Exception) -> bool:
     return any(tok in err_str for tok in retry_tokens)
 
 
+def _extract_openrouter_content(payload: dict[str, Any]) -> str:
+    """OpenRouter APIのレスポンスJSONからテキスト本文を抽出する。"""
+    choices = payload.get("choices")
+    if not isinstance(choices, list) or not choices:
+        raise RuntimeError("OpenRouterレスポンスに choices が含まれていません。")
+
+    first = choices[0] if isinstance(choices[0], dict) else {}
+    message = first.get("message") if isinstance(first.get("message"), dict) else {}
+    content = message.get("content")
+
+    if isinstance(content, str):
+        return content.strip()
+    if isinstance(content, list):
+        parts: list[str] = []
+        for item in content:
+            if isinstance(item, dict) and item.get("type") == "text":
+                parts.append(str(item.get("text") or ""))
+        return "\n".join(p for p in parts if p).strip()
+    return ""
+
+
+def _post_openrouter_request(
+    api_key: str,
+    model_name: str,
+    messages: list[dict[str, str]],
+    *,
+    temperature: float,
+    timeout_sec: float,
+    use_json_format: bool,
+) -> str:
+    """OpenRouter Chat Completions APIへ単発リクエストを送信し、テキストを返す。"""
+    endpoint = str(
+        _get_config_value("OPENROUTER_API_URL", "https://openrouter.ai/api/v1/chat/completions")
+        or "https://openrouter.ai/api/v1/chat/completions"
+    ).strip()
+
+    body: dict[str, Any] = {
+        "model": model_name,
+        "messages": messages,
+        "temperature": temperature,
+    }
+    if use_json_format:
+        body["response_format"] = {"type": "json_object"}
+
+    site_url = str(_get_config_value("SITE_URL", "") or "").strip()
+    site_name = str(_get_config_value("SITE_NAME", "") or "").strip()
+    headers: dict[str, str] = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+    }
+    if site_url:
+        headers["HTTP-Referer"] = site_url
+    if site_name:
+        headers["X-Title"] = site_name[:120]
+
+    req = urllib.request.Request(
+        endpoint,
+        data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+        headers=headers,
+        method="POST",
+    )
+
+    try:
+        with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
+            raw_bytes = resp.read()
+    except urllib.error.HTTPError as exc:
+        detail = ""
+        try:
+            detail = exc.read().decode("utf-8", errors="replace")[:400]
+        except Exception:
+            detail = ""
+        raise RuntimeError(f"OpenRouter HTTP {exc.code} ({model_name}): {detail}") from exc
+    except urllib.error.URLError as exc:
+        raise RuntimeError(f"OpenRouter 通信エラー ({model_name}): {exc.reason}") from exc
+
+    try:
+        parsed = json.loads(raw_bytes.decode("utf-8", errors="replace"))
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(f"OpenRouter JSONデコード失敗 ({model_name}): {exc}") from exc
+
+    if not isinstance(parsed, dict):
+        raise RuntimeError(f"OpenRouter 不正なレスポンス形式 ({model_name})")
+    if parsed.get("error"):
+        raise RuntimeError(f"OpenRouter APIエラー ({model_name}): {parsed['error']}")
+
+    text = _extract_openrouter_content(parsed)
+    if not text:
+        raise RuntimeError(f"OpenRouter モデル {model_name} から空のレスポンスが返されました。")
+    return text
+
+
+def _call_openrouter(
+    prompt: str,
+    *,
+    response_mime_type: str = "text/plain",
+    system_instruction: str | None = None,
+    temperature: float = 0.7,
+) -> Any:
+    """OpenRouter の無料モデル群を順次試行し、JSON辞書または文字列を返す。"""
+    api_key = _get_openrouter_api_key()
+    if not api_key:
+        raise RuntimeError("OPENROUTER_API_KEY が未設定のためフォールバックできません。")
+
+    messages: list[dict[str, str]] = []
+    if system_instruction:
+        messages.append({"role": "system", "content": system_instruction})
+    messages.append({"role": "user", "content": prompt})
+
+    want_json = response_mime_type == "application/json"
+    timeout_sec = float(_get_config_value("API_TIMEOUT_SECONDS", 120))
+    models = _get_openrouter_models()
+    errors: list[str] = []
+
+    for model_name in models:
+        try:
+            text = _post_openrouter_request(
+                api_key,
+                model_name,
+                messages,
+                temperature=temperature,
+                timeout_sec=timeout_sec,
+                use_json_format=want_json,
+            )
+            if want_json:
+                return _parse_json_response(text)
+            return _strip_code_fences(text)
+        except Exception as exc:
+            # response_format 非対応や JSON パース失敗時は json_object 指定なしで再試行
+            if want_json:
+                try:
+                    text = _post_openrouter_request(
+                        api_key,
+                        model_name,
+                        messages,
+                        temperature=temperature,
+                        timeout_sec=timeout_sec,
+                        use_json_format=False,
+                    )
+                    return _parse_json_response(text)
+                except Exception as retry_exc:
+                    errors.append(f"{model_name}: {retry_exc}")
+                    continue
+            errors.append(f"{model_name}: {exc}")
+
+    raise RuntimeError(f"OpenRouter 全モデル呼び出しに失敗しました: {' | '.join(errors)}")
+
+
 def call_gemini_with_retry(
     prompt: str,
     *,
@@ -121,9 +301,7 @@ def call_gemini_with_retry(
     system_instruction: str | None = None,
     temperature: float = 0.7,
 ) -> Any:
-    """Gemini APIを指数バックオフ付きで呼び出し、JSON辞書または文字列を返す。"""
-    client = _create_genai_client()
-
+    """Gemini APIを指数バックオフ付きで呼び出し、失敗時はOpenRouterへフォールバックする。"""
     primary_model = str(_get_config_value("GEMINI_MODEL", "") or "").strip()
     models: list[str] = []
     if primary_model:
@@ -136,44 +314,75 @@ def call_gemini_with_retry(
     backoff_base = float(_get_config_value("RETRY_BACKOFF_SECONDS", 2.0))
 
     last_error: Exception | None = None
+    gemini_key_missing = False
 
-    for attempt in range(max_retries):
-        hit_rate_limit = False
+    try:
+        client = _create_genai_client()
+    except RuntimeError as exc:
+        last_error = exc
+        gemini_key_missing = True
+        client = None
 
-        for model_name in models:
-            try:
-                cfg = types.GenerateContentConfig(
-                    response_mime_type=response_mime_type,
-                    temperature=temperature,
-                    system_instruction=system_instruction,
-                )
-                response = client.models.generate_content(
-                    model=model_name,
-                    contents=prompt,
-                    config=cfg,
-                )
-                text = (response.text or "").strip() if response else ""
-                if not text:
-                    raise RuntimeError(f"モデル {model_name} から空のレスポンスが返されました。")
+    if client is not None:
+        for attempt in range(max_retries):
+            hit_rate_limit = False
+            non_retryable_exc: Exception | None = None
 
-                if response_mime_type == "application/json":
-                    return _parse_json_response(text)
-                return _strip_code_fences(text)
+            for model_name in models:
+                try:
+                    cfg = types.GenerateContentConfig(
+                        response_mime_type=response_mime_type,
+                        temperature=temperature,
+                        system_instruction=system_instruction,
+                    )
+                    response = client.models.generate_content(
+                        model=model_name,
+                        contents=prompt,
+                        config=cfg,
+                    )
+                    text = (response.text or "").strip() if response else ""
+                    if not text:
+                        raise RuntimeError(f"モデル {model_name} から空のレスポンスが返されました。")
 
-            except Exception as exc:
-                last_error = exc
-                err_lower = str(exc).lower()
-                if "429" in err_lower or "resource_exhausted" in err_lower:
-                    hit_rate_limit = True
-                if not _is_retryable_error(exc) and response_mime_type != "application/json":
-                    raise
+                    if response_mime_type == "application/json":
+                        return _parse_json_response(text)
+                    return _strip_code_fences(text)
 
-        if attempt < max_retries - 1:
-            sleep_sec = backoff_base * (2 ** attempt)
-            if hit_rate_limit:
-                sleep_sec = max(sleep_sec, 10.0 * (attempt + 1))
-            time.sleep(sleep_sec)
+                except Exception as exc:
+                    last_error = exc
+                    err_lower = str(exc).lower()
+                    if "429" in err_lower or "resource_exhausted" in err_lower:
+                        hit_rate_limit = True
+                    if not _is_retryable_error(exc) and response_mime_type != "application/json":
+                        non_retryable_exc = exc
+                        break
 
+            if non_retryable_exc is not None:
+                break
+
+            if attempt < max_retries - 1:
+                sleep_sec = backoff_base * (2 ** attempt)
+                if hit_rate_limit:
+                    sleep_sec = max(sleep_sec, 10.0 * (attempt + 1))
+                time.sleep(sleep_sec)
+
+    # Gemini 未設定または全リトライ失敗時は OpenRouter 無料モデルへ自動フォールバック
+    if _get_openrouter_api_key():
+        try:
+            return _call_openrouter(
+                prompt,
+                response_mime_type=response_mime_type,
+                system_instruction=system_instruction,
+                temperature=temperature,
+            )
+        except Exception as fallback_exc:
+            raise RuntimeError(
+                f"Gemini API呼び出しに失敗し、OpenRouterフォールバックも失敗しました。"
+                f" (Gemini: {last_error} / OpenRouter: {fallback_exc})"
+            ) from fallback_exc
+
+    if gemini_key_missing:
+        raise RuntimeError(str(last_error))
     raise RuntimeError(f"Gemini API呼び出しに失敗しました（最大リトライ到達）: {last_error}")
 
 
