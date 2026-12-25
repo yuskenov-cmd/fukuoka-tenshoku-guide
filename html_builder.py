@@ -45,7 +45,7 @@ SVG_FAVICON: str = (
 SEEKER_LABEL_SHORT: str = "求職者"
 SEEKER_PERSONA_TITLE: str = "求職者（20代・転職活動中）"
 EDITOR_LABEL_SHORT: str = "編集部"
-EDITOR_PERSONA_TITLE: str = str(AUTHOR_PROFILE.get("name") or "福岡キャリア編集部")
+EDITOR_PERSONA_TITLE: str = str(AUTHOR_PROFILE.get("name") or "福岡エージェントリスト編集部")
 
 # 共通CSS（濃紺ヘッダー・緑CTA・レスポンシブ2カラム・3問診断ウィジェット・5段階評価表）
 COMMON_CSS: str = """
@@ -80,6 +80,22 @@ a { color: #2563eb; }
   font-size: 1.25rem;
   font-weight: 800;
   letter-spacing: 0.02em;
+}
+.site-logo img {
+  height: 44px;
+  width: auto;
+  max-width: 240px;
+  border-radius: 6px;
+  background: #ffffff;
+  padding: 2px 6px;
+  display: block;
+  object-fit: contain;
+}
+@media (max-width: 600px) {
+  .site-logo img {
+    height: 36px;
+    max-width: 190px;
+  }
 }
 .header-nav {
   display: flex;
@@ -1535,6 +1551,14 @@ def _render_shell(
     author_name = esc_attr(AUTHOR_PROFILE.get("name", EDITOR_PERSONA_TITLE))
     sidebar_ranking = build_sidebar_ranking_html()
     diag_script = get_diagnosis_script_html()
+
+    logo_val = str(SITE_LOGO or "").strip()
+    if logo_val.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".svg")):
+        logo_src = logo_val if logo_val.startswith(("http://", "https://", "/")) else f"{prefix}{logo_val.lstrip('/')}"
+        logo_inner = f'<img src="{esc_attr(logo_src)}" alt="{esc_attr(SITE_NAME)}">'
+    else:
+        logo_inner = esc_attr(logo_val)
+
     return f"""<!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1550,7 +1574,7 @@ def _render_shell(
 <body>
 <header class="site-header">
   <div class="header-inner">
-    <div class="site-logo"><a href="{prefix}index.html">{esc_attr(SITE_LOGO)}</a></div>
+    <div class="site-logo"><a href="{prefix}index.html">{logo_inner}</a></div>
     <nav class="header-nav">
       <a href="{prefix}index.html">トップ</a>
       <a href="{prefix}{d1_file}">{esc_attr(DICT_1.get("title", "転職辞典"))}</a>

@@ -215,8 +215,7 @@ def _post_openrouter_request(
     safe_site_url = _to_ascii_header(site_url, max_len=512)
     if safe_site_url:
         headers["HTTP-Referer"] = safe_site_url
-    headers["X-Title"] = _to_ascii_header(site_name, fallback="Fukuoka Career Navi", max_len=120)
-
+    headers["X-Title"] = _to_ascii_header(site_name, fallback="Fukuoka Agent List", max_len=120)
     req = urllib.request.Request(
         endpoint,
         data=json.dumps(body, ensure_ascii=False).encode("utf-8"),

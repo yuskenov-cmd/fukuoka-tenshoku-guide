@@ -23,14 +23,14 @@ DB_PATH: str = "articles_db.json"
 # デフォルト設定値
 # =====================================================================
 DEFAULT_SITE_URL: str = "https://fukuoka-tenshoku-guide.pages.dev"
-DEFAULT_SITE_NAME: str = "福岡キャリアナビ｜福岡・九州特化の転職エージェント比較"
-DEFAULT_SITE_LOGO: str = "🏢 福岡キャリアナビ"
+DEFAULT_SITE_NAME: str = "福岡エージェントリスト｜福岡・九州特化の転職エージェント比較"
+DEFAULT_SITE_LOGO: str = "images/logo-banner.png"
 DEFAULT_SITE_DESC: str = (
     "福岡県（天神・博多）の優良求人・IT転職・20代〜30代向けおすすめ転職エージェントを"
     "徹底比較＆最新キャリア情報を毎日更新。"
 )
 DEFAULT_AREA_NAME: str = "福岡県（天神・博多・北九州）"
-DEFAULT_ADMIN_NAME: str = "福岡キャリア編集部"
+DEFAULT_ADMIN_NAME: str = "福岡エージェントリスト編集部"
 DEFAULT_ADMIN_BIO: str = (
     "福岡市（天神・博多エリア）を中心に、地元優良企業・ITベンチャーへの転職事情や"
     "エージェントの活用法を徹底調査。「後悔しない福岡転職」をテーマに実践的なノウハウを発信中。"
