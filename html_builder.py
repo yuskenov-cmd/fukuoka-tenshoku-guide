@@ -82,19 +82,20 @@ a { color: #2563eb; }
   letter-spacing: 0.02em;
 }
 .site-logo img {
-  height: 44px;
+  height: 58px;
   width: auto;
-  max-width: 240px;
-  border-radius: 6px;
+  max-width: 320px;
+  border-radius: 8px;
   background: #ffffff;
-  padding: 2px 6px;
+  padding: 4px 10px;
   display: block;
   object-fit: contain;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
 }
 @media (max-width: 600px) {
   .site-logo img {
-    height: 36px;
-    max-width: 190px;
+    height: 46px;
+    max-width: 240px;
   }
 }
 .header-nav {
@@ -1608,7 +1609,10 @@ def _render_shell(
   <div class="footer-inner">
     <div><strong>{esc_attr(SITE_NAME)}</strong>（運営：{author_name}）</div>
     <div><a href="{prefix}index.html">トップ</a> ｜ <a href="{prefix}{d1_file}">転職辞典</a> ｜ <a href="{prefix}{d2_file}">業界辞典</a> ｜ <a href="{prefix}privacy.html">運営者情報・免責事項</a> ｜ <a href="{prefix}privacy.html#contact">お問い合わせ</a></div>
-    <div style="font-size:0.75rem;color:#94a3b8;">※当サイトの一部リンクにはアフィリエイト広告（PR）が含まれます。</div>
+    <div style="font-size:0.75rem;color:#94a3b8;line-height:1.6;">
+      ※当サイトの一部リンクにはアフィリエイト広告（PR）が含まれます。<br>
+      ※当サイトは福岡・九州エリアの転職エージェントを比較・紹介する情報メディアであり、直接の職業紹介や求人斡旋は行っておりません。
+    </div>
   </div>
 </footer>
 {diag_script}
